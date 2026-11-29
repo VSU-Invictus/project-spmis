@@ -1155,10 +1155,11 @@ export const handlers = [
   http.get('*/rest/v1/departments', async ({ request }) => {
     await delay(10);
     const url = new URL(request.url);
+    const idFilter = url.searchParams.get('id');
     const nameFilter = url.searchParams.get('name');
     const statusFilter = url.searchParams.get('status');
     return HttpResponse.json(departments.filter((item) =>
-      matches(item.name, nameFilter) && matches(item.status, statusFilter),
+      matches(item.id, idFilter) && matches(item.name, nameFilter) && matches(item.status, statusFilter),
     ));
   }),
 
@@ -1264,10 +1265,11 @@ export const handlers = [
   http.get('*/rest/v1/programs', async ({ request }) => {
     await delay(10);
     const url = new URL(request.url);
+    const idFilter = url.searchParams.get('id');
     const nameFilter = url.searchParams.get('name');
     const statusFilter = url.searchParams.get('status');
     return HttpResponse.json(programs.filter((item) =>
-      matches(item.name, nameFilter) && matches(item.status, statusFilter),
+      matches(item.id, idFilter) && matches(item.name, nameFilter) && matches(item.status, statusFilter),
     ));
   }),
 
