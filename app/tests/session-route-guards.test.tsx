@@ -8,6 +8,11 @@ import {
   type SessionContextValue,
 } from '../src/context/SessionContext';
 
+import {
+  isPasswordRecoverySession,
+  markPasswordRecoveryPending,
+} from '../src/lib/supabase';
+
 vi.mock('react-dom/client', () => ({
   createRoot: () => ({
     render: vi.fn(),
@@ -16,6 +21,7 @@ vi.mock('react-dom/client', () => ({
 
 let RequireAuth: typeof import('../src/main').RequireAuth;
 let RequireRole: typeof import('../src/main').RequireRole;
+let RootLayout: typeof import('../src/main').RootLayout;
 
 beforeAll(async () => {
   Object.defineProperty(window, 'scrollTo', {
@@ -26,6 +32,7 @@ beforeAll(async () => {
   const main = await import('../src/main');
   RequireAuth = main.RequireAuth;
   RequireRole = main.RequireRole;
+  RootLayout = main.RootLayout;
 });
 
 afterEach(() => {
@@ -158,5 +165,36 @@ describe('route protection guards', () => {
     expect(
       screen.queryByText('Admin dashboard'),
     ).not.toBeInTheDocument();
+  });
+
+  it('clears pending password recovery mode once the user navigates into the app', async () => {
+    markPasswordRecoveryPending();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    const activeFacultySession: SessionContextValue = {
+      ...unauthenticatedSession,
+      profile: facultyProfile,
+      role: 'faculty',
+      status: 'active',
+      mockRole: 'active',
+    };
+
+    render(
+      <SessionContext.Provider value={activeFacultySession}>
+        <MemoryRouter initialEntries={['/faculty/dashboard']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route
+                path="/faculty/dashboard"
+                element={<p>Faculty dashboard</p>}
+              />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByText('Faculty dashboard')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(false);
   });
 });
