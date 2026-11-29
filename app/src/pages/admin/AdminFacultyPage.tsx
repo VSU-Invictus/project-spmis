@@ -93,7 +93,7 @@ function FacultyForm({ faculty, departments, onClose, onSaved }: {
     const changes: Omit<UpdateFacultyByAdminInput, 'id'> = {};
     const normalizedEmail = values.email.trim().toLowerCase();
     if (values.full_name !== initial.full_name.trim()) changes.full_name = values.full_name;
-    if (normalizedEmail !== initial.email.trim()) changes.email = normalizedEmail;
+    if (normalizedEmail !== initial.email.trim().toLowerCase()) changes.email = normalizedEmail;
     if (values.department_id !== initial.department_id) changes.department_id = values.department_id;
     if (values.role !== initial.role) changes.role = values.role;
     if (!Object.keys(changes).length) {
