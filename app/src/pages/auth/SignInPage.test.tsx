@@ -39,15 +39,37 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
 });
 
 import SignInPage from './SignInPage';
-import { authStorage, setAuthPersistence } from '../../lib/supabase';
+import {
+  authStorage,
+  clearPasswordRecoveryPending,
+  setAuthPersistence,
+} from '../../lib/supabase';
+
+function makeJwt(payload: Record<string, unknown>): string {
+  const header = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const body = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `${header}.${body}.sig`;
+}
 
 beforeEach(() => {
   window.localStorage.clear();
   window.sessionStorage.clear();
+  setAuthPersistence(true);
+  clearPasswordRecoveryPending();
   mockAuth.callback = null;
   mockAuth.getSession.mockReset();
   mockAuth.getSession.mockResolvedValue({ data: { session: null } });
-  mockAuth.signInWithPassword.mockClear();
+  mockAuth.signInWithPassword.mockReset();
+  mockAuth.signInWithPassword.mockResolvedValue({
+    data: { session: { access_token: 'tok' } },
+    error: null,
+  });
   mockAuth.resetPasswordForEmail.mockClear();
   mockAuth.updateUser.mockClear();
   mockAuth.signOut.mockClear();
@@ -146,5 +168,75 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
       await screen.findByText(/Password reset requires a valid recovery link from your email/i),
     ).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
+  });
+
+  it('clears session-only persistence after a failed sign-in and before resetPasswordForEmail so PKCE links work across tabs', async () => {
+    const user = userEvent.setup();
+    mockAuth.signInWithPassword.mockResolvedValueOnce({
+      data: { session: null },
+      error: { message: 'Invalid login credentials' },
+    } as never);
+
+    renderSignIn('/signin');
+
+    await user.click(screen.getByRole('checkbox', { name: /Keep me signed in on this device/i }));
+    await user.type(screen.getByLabelText('Email'), 'faculty@vsu.edu.ph');
+    await user.type(screen.getByLabelText('Password'), 'wrong-password');
+    await user.click(screen.getByRole('button', { name: 'Sign In to Account' }));
+
+    expect(await screen.findByText('Invalid login credentials')).toBeInTheDocument();
+
+    // Failed sign-in must clear the session-only flag so subsequent writes default to localStorage.
+    authStorage.setItem('sb-test-auth-token', 'normal-key');
+    expect(window.localStorage.getItem('sb-test-auth-token')).toBe('normal-key');
+    expect(window.sessionStorage.getItem('sb-test-auth-token')).toBeNull();
+
+    // Even if session-only persistence is re-enabled before clicking Forgot password?,
+    // resetPasswordForEmail clears it and PKCE code-verifier keys always stay in localStorage.
+    setAuthPersistence(false);
+    await user.click(screen.getByRole('button', { name: 'Forgot password?' }));
+
+    await waitFor(() => {
+      expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledTimes(1);
+    });
+
+    authStorage.setItem('sb-test-auth-token-code-verifier', 'pkce-verifier-value');
+    expect(window.localStorage.getItem('sb-test-auth-token-code-verifier')).toBe('pkce-verifier-value');
+    expect(window.sessionStorage.getItem('sb-test-auth-token-code-verifier')).toBeNull();
+  });
+
+  it('redirects normally when revisiting /signin with a recovery-amr JWT after recovery mode was cleared', async () => {
+    const recoveryJwt = makeJwt({ sub: 'u1', amr: [{ method: 'recovery' }] });
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: recoveryJwt } as unknown as Session },
+    });
+
+    // Simulate user already navigated into the app (passwordRecoveryPending is false).
+    clearPasswordRecoveryPending();
+
+    renderSignIn('/signin');
+
+    expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
+  });
+
+  it('shows Set New Password on /signin?mode=reset when the active session has a recovery amr claim, but redirects for a normal session', async () => {
+    const recoveryJwt = makeJwt({ sub: 'u1', amr: [{ method: 'recovery' }] });
+    mockAuth.getSession.mockResolvedValueOnce({
+      data: { session: { access_token: recoveryJwt } as unknown as Session },
+    });
+
+    renderSignIn('/signin?mode=reset');
+    expect(await screen.findByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+
+    cleanup();
+
+    const normalJwt = makeJwt({ sub: 'u1', amr: [{ method: 'password' }] });
+    mockAuth.getSession.mockResolvedValueOnce({
+      data: { session: { access_token: normalJwt } as unknown as Session },
+    });
+
+    renderSignIn('/signin?mode=reset');
+    expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
   });
 });
