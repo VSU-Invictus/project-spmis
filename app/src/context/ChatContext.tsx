@@ -166,18 +166,20 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const session = useContext(SessionContext);
   const currentUserId = session?.profile?.id ?? null;
+  const { mutate: mutateChatbot, reset: resetChatbotMutation } = useAskChatbot();
   const previousUserIdRef = useRef<string | null>(currentUserId);
   const requestGenerationRef = useRef(0);
+  const sendInFlightRef = useRef(false);
 
   useLayoutEffect(() => {
     if (previousUserIdRef.current !== currentUserId) {
       previousUserIdRef.current = currentUserId;
       requestGenerationRef.current += 1;
+      sendInFlightRef.current = false;
+      resetChatbotMutation();
       dispatch({ type: 'RESET_CHAT' });
     }
-  }, [currentUserId]);
-
-  const askChatbotMutation = useAskChatbot();
+  }, [currentUserId, resetChatbotMutation]);
 
   const isCurrentRequest = useCallback((userId: string | null, generation: number) => {
     return requestGenerationRef.current === generation && previousUserIdRef.current === userId;
@@ -189,6 +191,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     requestGeneration: number
   ) => {
     if (!isCurrentRequest(requestUserId, requestGeneration)) return;
+    sendInFlightRef.current = false;
     dispatch({ type: 'SEND_SUCCESS', payload: { message: data.message } });
   }, [isCurrentRequest]);
 
@@ -198,6 +201,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     requestGeneration: number
   ) => {
     if (!isCurrentRequest(requestUserId, requestGeneration)) return;
+    sendInFlightRef.current = false;
     if (err instanceof ApiRequestError) {
       if (err.status === 429 || err.code === 'RATE_LIMITED') {
         dispatch({
@@ -233,9 +237,12 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const sendMessage = useCallback(
     (textToSend: string, forceSuccess = false) => {
       const text = textToSend.trim();
-      if (!text || askChatbotMutation.isPending) return;
+      // The mutation can still be pending for a previous user after the chat
+      // has been reset. Only block another send while this chat is sending.
+      if (!text || sendInFlightRef.current) return;
       const requestUserId = currentUserId;
       const requestGeneration = requestGenerationRef.current;
+      sendInFlightRef.current = true;
 
       const isRetry = text === state.pendingMessage && (state.status === 'rate_limited' || state.status === 'failed');
 
@@ -266,7 +273,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
       const isRateLimit = import.meta.env.DEV && (forceSuccess ? false : state.simulateRateLimit);
       const headers = import.meta.env.DEV && isRateLimit ? { Prefer: 'code=429' } : undefined;
 
-      askChatbotMutation.mutate(
+      mutateChatbot(
         {
           body: {
             message: text,
@@ -280,7 +287,7 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         }
       );
     },
-    [askChatbotMutation, currentUserId, handleMutationError, handleMutationSuccess, state.messages, state.pendingMessage, state.simulateRateLimit, state.status]
+    [currentUserId, handleMutationError, handleMutationSuccess, mutateChatbot, state.messages, state.pendingMessage, state.simulateRateLimit, state.status]
   );
 
   const retryLastMessage = useCallback(() => {
@@ -299,10 +306,13 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
 
   const resetChat = useCallback(() => {
     requestGenerationRef.current += 1;
+    sendInFlightRef.current = false;
+    resetChatbotMutation();
     dispatch({ type: 'RESET_CHAT' });
-  }, []);
+  }, [resetChatbotMutation]);
 
-  const isPending = state.status === 'sending' || state.status === 'retrying' || askChatbotMutation.isPending;
+  // Mutation state may belong to a request from a previous user generation.
+  const isPending = state.status === 'sending' || state.status === 'retrying';
 
   return (
     <ChatContext.Provider

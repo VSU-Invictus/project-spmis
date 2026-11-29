@@ -231,6 +231,8 @@ function TestChatComponent() {
       <div data-testid="is-pending">{String(isPending)}</div>
       <div data-testid="pending-message">{state.pendingMessage ?? ''}</div>
       <button onClick={() => sendMessage('Hello world')}>Send Message</button>
+      <button onClick={() => sendMessage('Message from User A')}>Send User A Message</button>
+      <button onClick={() => sendMessage('Message from User B')}>Send User B Message</button>
       <button onClick={() => retryLastMessage()}>Retry Last</button>
     </div>
   );
@@ -305,12 +307,113 @@ describe('ChatProvider integration (#156)', () => {
 
     releaseReply();
 
-    await waitFor(() => expect(screen.getByTestId('is-pending')).toHaveTextContent('false'));
+    await waitFor(() => {
+      const userAMutation = queryClient.getMutationCache().getAll().find((mutation) => {
+        const variables = mutation.state.variables as { body?: { message?: string } } | undefined;
+        return variables?.body?.message === 'Hello world';
+      });
+      expect(userAMutation?.state.status).toBe('success');
+    });
     expect(screen.getByTestId('messages')).not.toHaveTextContent(userAReply);
     expect(screen.getByTestId('messages')).not.toHaveTextContent('Hello world');
     expect(screen.getByTestId('messages')).toHaveTextContent(INITIAL_WELCOME_MESSAGE.content);
     expect(screen.getByTestId('message-count')).toHaveTextContent('1');
     expect(screen.getByTestId('status')).toHaveTextContent('idle');
+  });
+
+  it('allows User B to send while User A is pending and discards User A reply after it settles', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    let userARequestStarted = false;
+    let releaseUserAReply!: () => void;
+    const userAReplyGate = new Promise<void>((resolve) => {
+      releaseUserAReply = resolve;
+    });
+    const userAReply = 'Private review synthesis for User A';
+    const userBReply = 'User B response';
+
+    server.use(
+      http.post('*/functions/v1/chat', async ({ request }) => {
+        const body = (await request.json()) as ChatRequest;
+        if (body.message === 'Message from User A') {
+          userARequestStarted = true;
+          await userAReplyGate;
+          return HttpResponse.json({ message: userAReply });
+        }
+        if (body.message === 'Message from User B') {
+          return HttpResponse.json({ message: userBReply });
+        }
+        return HttpResponse.json({ message: 'Unexpected request' }, { status: 400 });
+      }),
+    );
+
+    const createMockSession = (profileId: string | null): SessionContextValue => ({
+      session: null,
+      profile: profileId
+        ? {
+            id: profileId,
+            email: `${profileId}@example.edu`,
+            full_name: profileId,
+            department_id: 'dept-1',
+            role: 'faculty',
+            status: 'active',
+            created_at: '2026-10-26T00:00:00Z',
+            updated_at: '2026-10-26T00:00:00Z',
+          }
+        : null,
+      role: profileId ? 'faculty' : null,
+      status: profileId ? 'active' : null,
+      loading: false,
+      error: null,
+      mockRole: null,
+      setMockRole: () => {},
+      syncProfile: () => {},
+      refreshProfile: async () => null,
+      signOut: async () => {},
+    });
+
+    function TestApp({ profileId }: { profileId: string | null }) {
+      return (
+        <QueryClientProvider client={queryClient}>
+          <SessionContext.Provider value={createMockSession(profileId)}>
+            <ChatProvider>
+              <TestChatComponent />
+            </ChatProvider>
+          </SessionContext.Provider>
+        </QueryClientProvider>
+      );
+    }
+
+    const { rerender } = render(<TestApp profileId="faculty-user-a" />);
+    await userEvent.click(screen.getByRole('button', { name: 'Send User A Message' }));
+    await waitFor(() => expect(userARequestStarted).toBe(true));
+
+    rerender(<TestApp profileId="faculty-user-b" />);
+    await waitFor(() => {
+      expect(screen.getByTestId('status')).toHaveTextContent('idle');
+      expect(screen.getByTestId('is-pending')).toHaveTextContent('false');
+      expect(screen.getByTestId('message-count')).toHaveTextContent('1');
+    });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Send User B Message' }));
+    await waitFor(() => {
+      expect(screen.getByTestId('messages')).toHaveTextContent(userBReply);
+      expect(screen.getByTestId('is-pending')).toHaveTextContent('false');
+    });
+
+    releaseUserAReply();
+    await waitFor(() => {
+      const userAMutation = queryClient.getMutationCache().getAll().find((mutation) => {
+        const variables = mutation.state.variables as { body?: { message?: string } } | undefined;
+        return variables?.body?.message === 'Message from User A';
+      });
+      expect(userAMutation?.state.status).toBe('success');
+    });
+
+    expect(screen.getByTestId('messages')).toHaveTextContent(userBReply);
+    expect(screen.getByTestId('messages')).not.toHaveTextContent(userAReply);
+    expect(screen.getByTestId('messages')).not.toHaveTextContent('Message from User A');
   });
 
   it('resets chat state when session profile id changes or signs out', async () => {
