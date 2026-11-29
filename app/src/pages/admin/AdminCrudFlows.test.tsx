@@ -443,80 +443,107 @@ describe('AdminTaxonomyManagementPage delete flow (#249)', () => {
   });
 });
 
-describe('AdminFacultyPage edit email normalization (#249)', () => {
-  it('lowercases mixed-case email input before sending PATCH and updates the roster', async () => {
+describe('AdminFacultyPage edit email normalization', () => {
+  const mathematicsDepartmentId = '98a12d0b-73c2-4e02-b7c9-aebc20e823de';
+
+  async function openFacultyEditor() {
     const user = userEvent.setup();
-    let capturedEmail: unknown;
+    let faculty: FacultyProfile = {
+      id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+      email: 'Test.User@example.com',
+      full_name: 'Alex Reyes',
+      department_id: CS_DEPARTMENT_ID,
+      role: 'faculty',
+      status: 'active',
+      created_at: '2026-10-26T00:00:00.000Z',
+      updated_at: '2026-10-26T00:00:00.000Z',
+    };
+    const patches: unknown[] = [];
 
     server.use(
+      http.get('*/rest/v1/faculty_profiles', () =>
+        HttpResponse.json([faculty], { headers: { 'Content-Range': '0-0/1' } }),
+      ),
       http.patch('*/rest/v1/faculty_profiles', async ({ request }) => {
-        const body = (await request.json()) as Record<string, unknown>;
-        capturedEmail = body.email;
-        return HttpResponse.json([
-          {
-            id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
-            email: typeof body.email === 'string' ? body.email : 'alex.reyes@example.edu',
-            full_name: 'Alex Reyes',
-            department_id: CS_DEPARTMENT_ID,
-            role: 'faculty',
-            status: 'active',
-            created_at: '2026-10-26T00:00:00.000Z',
-            updated_at: '2026-10-26T00:00:00.000Z',
-          },
-        ]);
+        const body = (await request.json()) as Partial<FacultyProfile>;
+        patches.push(body);
+        faculty = { ...faculty, ...body };
+        return HttpResponse.json([faculty]);
       }),
     );
 
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
+    const row = await screen.findByRole('row', { name: /Alex Reyes/ });
+    await user.click(within(row).getByRole('button', { name: 'Edit' }));
+    const email = await screen.findByLabelText('Email Address');
+    expect(email).toHaveValue('Test.User@example.com');
+    const dialog = within(screen.getByRole('dialog'));
+    const submit = () => user.click(dialog.getByRole('button', { name: 'Update' }));
 
-    const alexCell = await screen.findByText('Alex Reyes');
-    const alexRow = alexCell.closest('[role="row"]');
-    expect(alexRow).not.toBeNull();
+    return { user, dialog, email, patches, submit };
+  }
 
-    await user.click(within(alexRow as HTMLElement).getByRole('button', { name: 'Edit' }));
+  it('sends only the name for a name-only edit with a mixed-case stored email', async () => {
+    const { user, dialog, patches, submit } = await openFacultyEditor();
+    const name = dialog.getByLabelText('Full Name');
+    await user.clear(name);
+    await user.type(name, 'Updated Faculty Name');
+    await submit();
 
-    const emailInput = await screen.findByLabelText('Email Address');
-    const dialog = screen.getByRole('dialog');
-    await user.clear(emailInput);
-    await user.type(emailInput, '  Jane.Doe@vsu.edu.ph  ');
-    await user.click(within(dialog).getByRole('button', { name: 'Update' }));
-
-    await waitFor(() => {
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    });
-    expect(capturedEmail).toBe('jane.doe@vsu.edu.ph');
-    expect(screen.getByText('Faculty Updated Successfully')).toBeInTheDocument();
+    await screen.findByText('Faculty Updated Successfully');
+    expect(patches).toStrictEqual([{ full_name: 'Updated Faculty Name' }]);
   });
 
-  it('treats case-only email differences as unchanged without sending a PATCH', async () => {
-    const user = userEvent.setup();
-    let patchCalls = 0;
+  it.each(['another.user@example.com', '  Another.User@Example.com  '])(
+    'sends only the normalized email for a genuine edit to %j',
+    async (value) => {
+      const { user, email, patches, submit } = await openFacultyEditor();
+      await user.clear(email);
+      await user.type(email, value);
+      await submit();
 
-    server.use(
-      http.patch('*/rest/v1/faculty_profiles', () => {
-        patchCalls += 1;
-        return HttpResponse.json([]);
-      }),
-    );
+      await screen.findByText('Faculty Updated Successfully');
+      expect(patches).toStrictEqual([{ email: 'another.user@example.com' }]);
+      expect(await screen.findByText('another.user@example.com')).toBeInTheDocument();
+    },
+  );
 
-    renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
+  it.each(['test.user@example.com', '  test.user@example.com  '])(
+    'shows no-changes feedback without a PATCH for equivalent email %j',
+    async (value) => {
+      const { user, dialog, email, patches, submit } = await openFacultyEditor();
+      await user.clear(email);
+      await user.type(email, value);
+      await submit();
 
-    const alexCell = await screen.findByText('Alex Reyes');
-    const alexRow = alexCell.closest('[role="row"]');
-    expect(alexRow).not.toBeNull();
+      expect(await dialog.findByText('Please enter a new, distinct value before updating.')).toBeInTheDocument();
+      expect(patches).toStrictEqual([]);
+    },
+  );
 
-    await user.click(within(alexRow as HTMLElement).getByRole('button', { name: 'Edit' }));
+  it('shows no-changes feedback without a PATCH when no field is edited', async () => {
+    const { dialog, patches, submit } = await openFacultyEditor();
+    await submit();
 
-    const emailInput = await screen.findByLabelText('Email Address');
-    const dialog = screen.getByRole('dialog');
-    await user.clear(emailInput);
-    await user.type(emailInput, 'Alex.Reyes@Example.Edu');
-    await user.click(within(dialog).getByRole('button', { name: 'Update' }));
+    expect(await dialog.findByText('Please enter a new, distinct value before updating.')).toBeInTheDocument();
+    expect(patches).toStrictEqual([]);
+  });
 
-    expect(
-      await within(dialog).findByText(/Please enter a new, distinct value before updating/i),
-    ).toBeInTheDocument();
-    expect(patchCalls).toBe(0);
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  it('sends only the department for a department-only edit', async () => {
+    const { user, dialog, patches, submit } = await openFacultyEditor();
+    await user.selectOptions(dialog.getByLabelText('Department'), mathematicsDepartmentId);
+    await submit();
+
+    await screen.findByText('Faculty Updated Successfully');
+    expect(patches).toStrictEqual([{ department_id: mathematicsDepartmentId }]);
+  });
+
+  it('sends only the role for a role-only edit', async () => {
+    const { user, dialog, patches, submit } = await openFacultyEditor();
+    await user.selectOptions(dialog.getByLabelText('Role'), 'admin');
+    await submit();
+
+    await screen.findByText('Faculty Updated Successfully');
+    expect(patches).toStrictEqual([{ role: 'admin' }]);
   });
 });
