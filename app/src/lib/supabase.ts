@@ -18,6 +18,10 @@ export const isLocalMockAuth = (() => {
 
 const SESSION_ONLY_STORAGE_KEY = 'spmis-auth-session-only';
 
+function isPkceCodeVerifierKey(key: string): boolean {
+  return key.endsWith('-code-verifier');
+}
+
 function isSessionOnlyAuth(): boolean {
   if (typeof window === 'undefined') return false;
   try {
@@ -44,6 +48,9 @@ export const authStorage = {
   getItem(key: string): string | null {
     if (typeof window === 'undefined') return null;
     try {
+      if (isPkceCodeVerifierKey(key)) {
+        return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
+      }
       const sessionValue = window.sessionStorage.getItem(key);
       if (sessionValue !== null) return sessionValue;
       if (isSessionOnlyAuth()) return null;
@@ -55,6 +62,11 @@ export const authStorage = {
   setItem(key: string, value: string): void {
     if (typeof window === 'undefined') return;
     try {
+      if (isPkceCodeVerifierKey(key)) {
+        window.localStorage.setItem(key, value);
+        window.sessionStorage.removeItem(key);
+        return;
+      }
       if (isSessionOnlyAuth()) {
         window.sessionStorage.setItem(key, value);
         window.localStorage.removeItem(key);
@@ -84,14 +96,14 @@ const initialUrlHasRecovery =
 
 let passwordRecoveryPending = initialUrlHasRecovery;
 
-export function isPasswordRecoverySession(accessToken?: string | null): boolean {
-  if (passwordRecoveryPending) return true;
+function hasRecoveryAmrClaim(accessToken?: string | null): boolean {
   if (!accessToken) return false;
   try {
     const parts = accessToken.split('.');
     if (parts.length < 2) return false;
     const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    const payload = JSON.parse(atob(base64)) as { amr?: Array<string | { method?: string }> };
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded)) as { amr?: Array<string | { method?: string }> };
     if (!Array.isArray(payload.amr)) return false;
     return payload.amr.some((entry) =>
       typeof entry === 'string' ? entry === 'recovery' : entry?.method === 'recovery',
@@ -99,6 +111,19 @@ export function isPasswordRecoverySession(accessToken?: string | null): boolean 
   } catch {
     return false;
   }
+}
+
+export function isPasswordRecoverySession(
+  accessToken?: string | null,
+  options?: { allowAmrCheck?: boolean },
+): boolean {
+  if (passwordRecoveryPending) return true;
+  if (!options?.allowAmrCheck) return false;
+  return hasRecoveryAmrClaim(accessToken);
+}
+
+export function markPasswordRecoveryPending(): void {
+  passwordRecoveryPending = true;
 }
 
 export function clearPasswordRecoveryPending(): void {
@@ -118,6 +143,7 @@ if (supabase) {
       passwordRecoveryPending = true;
     } else if (event === 'SIGNED_OUT') {
       passwordRecoveryPending = false;
+      setAuthPersistence(true);
     }
   });
 }
