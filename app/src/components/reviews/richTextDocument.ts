@@ -446,6 +446,22 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     : { blocks: [{ type: 'paragraph', content: [{ text: '' }] }] };
 }
 
+/** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
+export function stripEditorDomColors(root: HTMLElement): void {
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]'))) {
+    element.removeAttribute('color');
+    element.removeAttribute('bgcolor');
+    if (element.style) {
+      element.style.removeProperty('color');
+      element.style.removeProperty('background-color');
+      element.style.removeProperty('background');
+      if (!element.getAttribute('style')?.trim()) {
+        element.removeAttribute('style');
+      }
+    }
+  }
+}
+
 /** Remove empty list rows when the editor loses focus, but keep empty paragraphs editable. */
 export function removeEmptyListItemsFromEditorDom(root: HTMLElement): boolean {
   let removedAny = false;

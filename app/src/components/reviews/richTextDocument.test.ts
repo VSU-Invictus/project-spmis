@@ -8,6 +8,7 @@ import {
   deserializeDocumentToEditorHtml,
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
+  stripEditorDomColors,
 } from './richTextDocument';
 import type { ReviewDocument } from './ReviewDocumentView';
 
@@ -164,6 +165,30 @@ describe('serializeEditorDomToDocument', () => {
           [{ text: 'Sub Point A' }],
           [{ text: 'Sub Point B' }],
           [{ text: 'Bold Point', bold: true }],
+        ],
+      },
+    ]);
+  });
+
+  it('strips pasted foreground and background colors while preserving list and text formatting (#259)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML =
+      '<b style="font-weight:normal"><ul><li style="color: #000000;"><span style="color: rgb(255, 255, 255); background-color: #000; font-weight: 700;">White</span></li><li><font color="#000000" style="font-style: italic; color: black;">Black</font></li></ul></b>';
+
+    stripEditorDomColors(editor);
+
+    for (const el of Array.from(editor.querySelectorAll<HTMLElement>('*'))) {
+      expect(el.style.color).toBe('');
+      expect(el.style.backgroundColor).toBe('');
+      expect(el.getAttribute('color')).toBeNull();
+    }
+
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [
+          [{ text: 'White', bold: true }],
+          [{ text: 'Black', italic: true }],
         ],
       },
     ]);
