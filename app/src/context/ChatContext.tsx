@@ -233,7 +233,9 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
   const sendMessage = useCallback(
     (textToSend: string, forceSuccess = false) => {
       const text = textToSend.trim();
-      if (!text || askChatbotMutation.isPending) return;
+      // The mutation can still be pending for a previous user after the chat
+      // has been reset. Only block another send while this chat is sending.
+      if (!text || state.status === 'sending' || state.status === 'retrying') return;
       const requestUserId = currentUserId;
       const requestGeneration = requestGenerationRef.current;
 
@@ -302,7 +304,8 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'RESET_CHAT' });
   }, []);
 
-  const isPending = state.status === 'sending' || state.status === 'retrying' || askChatbotMutation.isPending;
+  // Mutation state may belong to a request from a previous user generation.
+  const isPending = state.status === 'sending' || state.status === 'retrying';
 
   return (
     <ChatContext.Provider
