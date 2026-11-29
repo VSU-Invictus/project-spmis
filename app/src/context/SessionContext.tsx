@@ -12,7 +12,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 import type { components } from '../../../contract/generated/schema';
 import { apiClient, configureApiAuth, DEFAULT_MOCK_DEV_TOKEN, request } from '../lib/api';
-import { isLocalMockAuth, supabase } from '../lib/supabase';
+import { clearPasswordRecoveryPending, isLocalMockAuth, setAuthPersistence, supabase } from '../lib/supabase';
 
 export type FacultyProfile = components['schemas']['FacultyProfile'];
 export type MockRole = 'active' | 'pending' | 'admin';
@@ -110,6 +110,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       const { error: signOutError } = await supabase.auth.signOut();
       if (signOutError) throw signOutError;
     }
+    setAuthPersistence(true);
+    clearPasswordRecoveryPending();
     queryClient?.clear();
     lastResolvedUserIdRef.current = null;
     configureApiAuth({ accessToken: undefined });

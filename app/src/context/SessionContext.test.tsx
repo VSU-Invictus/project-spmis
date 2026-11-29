@@ -14,10 +14,14 @@ const mockState = vi.hoisted(() => ({
   signOut: vi.fn(async () => ({ error: null })),
   unsubscribe: vi.fn(),
   getOwnProfile: vi.fn(),
+  setAuthPersistence: vi.fn(),
+  clearPasswordRecoveryPending: vi.fn(),
 }));
 
 vi.mock('../lib/supabase', () => ({
   isLocalMockAuth: false,
+  setAuthPersistence: mockState.setAuthPersistence,
+  clearPasswordRecoveryPending: mockState.clearPasswordRecoveryPending,
   supabase: {
     auth: {
       onAuthStateChange: (cb: AuthCallback) => {
@@ -81,6 +85,8 @@ beforeEach(() => {
   mockState.signOut.mockClear();
   mockState.unsubscribe.mockClear();
   mockState.getOwnProfile.mockReset();
+  mockState.setAuthPersistence.mockClear();
+  mockState.clearPasswordRecoveryPending.mockClear();
 });
 
 afterEach(() => {
@@ -125,6 +131,8 @@ describe('SessionContext cache clearing and silent token refresh (#247)', () => 
       expect(clearSpy).toHaveBeenCalledTimes(2);
     });
     expect(mockState.signOut).toHaveBeenCalledTimes(1);
+    expect(mockState.setAuthPersistence).toHaveBeenCalledWith(true);
+    expect(mockState.clearPasswordRecoveryPending).toHaveBeenCalledTimes(1);
   });
 
   it('does not flip loading to true or unmount child forms on TOKEN_REFRESHED or same-user SIGNED_IN', async () => {

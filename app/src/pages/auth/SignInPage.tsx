@@ -4,6 +4,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import {
   clearPasswordRecoveryPending,
   isPasswordRecoverySession,
+  markPasswordRecoveryPending,
   setAuthPersistence,
   startGoogleOAuth,
   supabase,
@@ -46,7 +47,9 @@ export default function SignInPage() {
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       const activeSession = data.session;
-      const recovery = isPasswordRecoverySession(activeSession?.access_token) || (requestedResetMode && Boolean(activeSession));
+      const recovery = isPasswordRecoverySession(activeSession?.access_token, {
+        allowAmrCheck: requestedResetMode,
+      });
       if (recovery) {
         setIsRecoveryMode(true);
       } else if (requestedResetMode && !activeSession) {
@@ -59,7 +62,20 @@ export default function SignInPage() {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
-      if (event === 'PASSWORD_RECOVERY' || isPasswordRecoverySession(nextSession?.access_token)) {
+      if (event === 'SIGNED_OUT') {
+        clearPasswordRecoveryPending();
+        setAuthPersistence(true);
+        setIsRecoveryMode(false);
+      } else if (event === 'PASSWORD_RECOVERY') {
+        markPasswordRecoveryPending();
+        setIsRecoveryMode(true);
+        setError('');
+        setNotice('');
+      } else if (
+        isPasswordRecoverySession(nextSession?.access_token, {
+          allowAmrCheck: requestedResetMode,
+        })
+      ) {
         setIsRecoveryMode(true);
         setError('');
         setNotice('');
@@ -88,9 +104,14 @@ export default function SignInPage() {
     try {
       setAuthPersistence(remember);
       const authError = await startGoogleOAuth(`${window.location.origin}${redirectPath}`);
-      if (authError) setError(authError);
-    } catch { setError('Unable to sign in. Please try again.'); }
-    finally { setBusy(false); }
+      if (authError) {
+        setAuthPersistence(true);
+        setError(authError);
+      }
+    } catch {
+      setAuthPersistence(true);
+      setError('Unable to sign in. Please try again.');
+    } finally { setBusy(false); }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -110,10 +131,18 @@ export default function SignInPage() {
     try {
       setAuthPersistence(remember);
       const { data, error: authError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-      if (authError) setError(authError.message);
-      else if (data.session) setHasSession(true);
-    } catch { setError('Unable to sign in. Please try again.'); }
-    finally { setBusy(false); }
+      if (authError) {
+        setAuthPersistence(true);
+        setError(authError.message);
+      } else if (data.session) {
+        setHasSession(true);
+      } else {
+        setAuthPersistence(true);
+      }
+    } catch {
+      setAuthPersistence(true);
+      setError('Unable to sign in. Please try again.');
+    } finally { setBusy(false); }
   }
 
   async function resetPassword() {
@@ -130,6 +159,7 @@ export default function SignInPage() {
     if (!supabase) { setError('Authentication is not configured.'); return; }
     setError(''); setNotice(''); setBusy(true);
     try {
+      setAuthPersistence(true);
       const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/signin` });
       if (resetError) setError(resetError.message);
       else setNotice(`If an account exists for ${email.trim()}, a password reset link has been sent to that email inbox. Open the link from your email to set a new password.`);
