@@ -448,11 +448,15 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
 
 /** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
 export function stripEditorDomColors(root: HTMLElement): void {
+  for (const styleTag of Array.from(root.querySelectorAll('style'))) {
+    styleTag.remove();
+  }
   for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]'))) {
     element.removeAttribute('color');
     element.removeAttribute('bgcolor');
     if (element.style) {
       element.style.removeProperty('color');
+      element.style.removeProperty('-webkit-text-fill-color');
       element.style.removeProperty('background-color');
       element.style.removeProperty('background');
       if (!element.getAttribute('style')?.trim()) {
