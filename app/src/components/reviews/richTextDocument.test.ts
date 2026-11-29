@@ -133,4 +133,39 @@ describe('serializeEditorDomToDocument', () => {
       Array.from(editorRoot.childNodes).map(nodeSnapshot)
     );
   });
+
+  it('preserves Google Docs-style pasted lists wrapped in <b style="font-weight:normal"> without forcing bold (#259)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML =
+      '<b style="font-weight:normal" id="docs-internal-guid-1"><ul><li>Punctual</li><li>Helpful</li></ul></b>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Punctual' }], [{ text: 'Helpful' }]],
+      },
+    ]);
+  });
+
+  it('preserves lists wrapped in inline span/font tags and lists nested inside <li> items (#259)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML =
+      '<span><font><ul><li>Main Point<ul><li>Sub Point A</li><li><strong style="font-weight: 400">Sub Point B</strong></li></ul></li><li><span style="font-weight: 700">Bold Point</span></li></ul></font></span>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [
+          [{ text: 'Main Point' }],
+          [{ text: 'Sub Point A' }],
+          [{ text: 'Sub Point B' }],
+          [{ text: 'Bold Point', bold: true }],
+        ],
+      },
+    ]);
+  });
 });
