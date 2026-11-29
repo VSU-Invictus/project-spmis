@@ -243,8 +243,11 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
     );
 
     server.use(
-      http.get('*/rest/v1/departments', () =>
-        HttpResponse.json(
+      http.get('*/rest/v1/departments', ({ request }) => {
+        const url = new URL(request.url);
+        expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
+        expect(url.searchParams.get('limit')).toBe('1');
+        return HttpResponse.json(
           deleted
             ? []
             : [
@@ -257,8 +260,8 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
                   updated_at: '2026-10-26T00:00:00.000Z',
                 },
               ],
-        ),
-      ),
+        );
+      }),
       http.delete('*/rest/v1/departments', ({ request }) => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
@@ -328,8 +331,11 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
     );
 
     server.use(
-      http.get('*/rest/v1/programs', () =>
-        HttpResponse.json(
+      http.get('*/rest/v1/programs', ({ request }) => {
+        const url = new URL(request.url);
+        expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
+        expect(url.searchParams.get('limit')).toBe('1');
+        return HttpResponse.json(
           deleted
             ? []
             : [
@@ -342,8 +348,8 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
                   updated_at: '2026-10-26T00:00:00.000Z',
                 },
               ],
-        ),
-      ),
+        );
+      }),
       http.delete('*/rest/v1/programs', ({ request }) => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
