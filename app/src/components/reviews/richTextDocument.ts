@@ -227,6 +227,41 @@ interface InlineFormat {
   italic?: boolean;
 }
 
+function parseExplicitBoldStyle(element: HTMLElement): boolean | undefined {
+  const weight = element.style?.fontWeight?.trim().toLowerCase() ?? '';
+  if (!weight) return undefined;
+  if (weight === 'normal' || weight === 'lighter') return false;
+  if (weight === 'bold' || weight === 'bolder') return true;
+  const numeric = Number(weight);
+  if (Number.isFinite(numeric)) return numeric >= 600;
+  return undefined;
+}
+
+function parseExplicitItalicStyle(element: HTMLElement): boolean | undefined {
+  const style = element.style?.fontStyle?.trim().toLowerCase() ?? '';
+  if (!style) return undefined;
+  if (style === 'normal') return false;
+  if (style === 'italic' || style === 'oblique') return true;
+  return undefined;
+}
+
+function resolveElementInlineFormat(element: HTMLElement, parentFormat: InlineFormat): InlineFormat {
+  const tag = element.tagName.toLowerCase();
+  const explicitBold = parseExplicitBoldStyle(element);
+  const explicitItalic = parseExplicitItalicStyle(element);
+
+  const bold =
+    explicitBold !== undefined
+      ? explicitBold
+      : Boolean(parentFormat.bold || tag === 'strong' || tag === 'b');
+  const italic =
+    explicitItalic !== undefined
+      ? explicitItalic
+      : Boolean(parentFormat.italic || tag === 'em' || tag === 'i');
+
+  return { bold, italic };
+}
+
 function appendTextRun(runs: RichTextRun[], rawText: string, format: InlineFormat): void {
   const text = rawText.replace(/\u200B/g, '');
   if (!text) return;
@@ -255,22 +290,19 @@ function appendInlineNode(node: Node, runs: RichTextRun[], format: InlineFormat)
     return;
   }
 
-  const childFormat: InlineFormat = {
-    bold: format.bold || tag === 'strong' || tag === 'b',
-    italic: format.italic || tag === 'em' || tag === 'i',
-  };
+  const childFormat = resolveElementInlineFormat(element, format);
   for (const child of Array.from(element.childNodes)) {
     appendInlineNode(child, runs, childFormat);
   }
 
-  if ((tag === 'p' || tag === 'div') && runs.length > 0 && !runs[runs.length - 1].text?.endsWith('\n')) {
+  if ((tag === 'p' || tag === 'div' || tag === 'li') && runs.length > 0 && !runs[runs.length - 1].text?.endsWith('\n')) {
     appendTextRun(runs, '\n', format);
   }
 }
 
-function serializeInlineNodes(nodes: Iterable<Node>): RichTextRun[] {
+function serializeInlineNodes(nodes: Iterable<Node>, initialFormat: InlineFormat = {}): RichTextRun[] {
   const runs: RichTextRun[] = [];
-  for (const node of nodes) appendInlineNode(node, runs, {});
+  for (const node of nodes) appendInlineNode(node, runs, initialFormat);
   return runs.length > 0 ? runs : [{ text: '' }];
 }
 
@@ -278,32 +310,101 @@ function runsHaveContent(runs: readonly RichTextRun[]): boolean {
   return runs.some((run) => Boolean(run.text?.trim()));
 }
 
-function isStructuralElement(node: Node): node is HTMLElement {
-  if (node.nodeType !== Node.ELEMENT_NODE) return false;
-  const tag = (node as HTMLElement).tagName.toLowerCase();
-  return tag === 'p' || tag === 'div' || tag === 'ul' || tag === 'ol';
+function hasStructuralDescendant(element: HTMLElement): boolean {
+  return element.querySelector('p, div, ul, ol') !== null;
 }
 
 /** Build the review contract document from editor nodes without parsing user text as markup. */
 export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument {
   const blocks: ReviewBlock[] = [];
 
-  const appendListBlock = (element: HTMLElement) => {
-    const tag = element.tagName.toLowerCase();
-    const items = Array.from(element.children)
-      .filter((child) => child.tagName.toLowerCase() === 'li')
-      .map((item) => serializeInlineNodes(Array.from(item.childNodes)))
-      .filter(runsHaveContent);
-    if (items.length > 0) {
-      blocks.push(tag === 'ul' ? { type: 'bullet_list', items } : { type: 'ordered_list', items });
-    }
+  const appendListBlock = (element: HTMLElement, inheritedFormat: InlineFormat) => {
+    const listTag = element.tagName.toLowerCase() === 'ol' ? 'ol' : 'ul';
+    const listType = listTag === 'ul' ? 'bullet_list' : 'ordered_list';
+    let items: RichTextRun[][] = [];
+
+    const flushItems = () => {
+      if (items.length > 0) {
+        blocks.push({ type: listType, items });
+        items = [];
+      }
+    };
+
+    const collectFromListContainer = (container: HTMLElement, format: InlineFormat) => {
+      for (const child of Array.from(container.children)) {
+        const childEl = child as HTMLElement;
+        const childTag = childEl.tagName.toLowerCase();
+        const childFormat = resolveElementInlineFormat(childEl, format);
+
+        if (childTag === 'li') {
+          collectListItem(childEl, childFormat);
+        } else if (childTag === 'ul' || childTag === 'ol') {
+          if (childTag === listTag) {
+            collectFromListContainer(childEl, childFormat);
+          } else {
+            flushItems();
+            appendListBlock(childEl, childFormat);
+          }
+        } else if (childEl.querySelector('li, ul, ol')) {
+          collectFromListContainer(childEl, childFormat);
+        }
+      }
+    };
+
+    const collectListItem = (liElement: HTMLElement, liFormat: InlineFormat) => {
+      if (!liElement.querySelector('ul, ol')) {
+        const runs = serializeInlineNodes(Array.from(liElement.childNodes), liFormat);
+        if (runsHaveContent(runs)) items.push(runs);
+        return;
+      }
+
+      let inlineSegment: Node[] = [];
+      const flushInlineSegment = () => {
+        if (inlineSegment.length === 0) return;
+        const runs = serializeInlineNodes(inlineSegment, liFormat);
+        inlineSegment = [];
+        if (runsHaveContent(runs)) items.push(runs);
+      };
+
+      const walkItemChildren = (nodes: readonly Node[], currentFormat: InlineFormat) => {
+        for (const child of nodes) {
+          if (child.nodeType !== Node.ELEMENT_NODE) {
+            inlineSegment.push(child);
+            continue;
+          }
+          const childEl = child as HTMLElement;
+          const childTag = childEl.tagName.toLowerCase();
+          const nextFormat = resolveElementInlineFormat(childEl, currentFormat);
+          if (childTag === 'ul' || childTag === 'ol') {
+            flushInlineSegment();
+            if (childTag === listTag) {
+              collectFromListContainer(childEl, nextFormat);
+            } else {
+              flushItems();
+              appendListBlock(childEl, nextFormat);
+            }
+          } else if (childEl.querySelector('ul, ol')) {
+            flushInlineSegment();
+            walkItemChildren(Array.from(childEl.childNodes), nextFormat);
+          } else {
+            inlineSegment.push(child);
+          }
+        }
+      };
+
+      walkItemChildren(Array.from(liElement.childNodes), liFormat);
+      flushInlineSegment();
+    };
+
+    collectFromListContainer(element, inheritedFormat);
+    flushItems();
   };
 
-  const appendNodes = (nodes: readonly Node[]) => {
+  const appendNodes = (nodes: readonly Node[], inheritedFormat: InlineFormat = {}) => {
     let inlineNodes: Node[] = [];
     const flushInlineParagraph = () => {
       if (inlineNodes.length === 0) return;
-      const content = serializeInlineNodes(inlineNodes);
+      const content = serializeInlineNodes(inlineNodes, inheritedFormat);
       inlineNodes = [];
       if (runsHaveContent(content)) blocks.push({ type: 'paragraph', content });
     };
@@ -316,17 +417,21 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
 
       const element = node as HTMLElement;
       const tag = element.tagName.toLowerCase();
+      const nextFormat = resolveElementInlineFormat(element, inheritedFormat);
       if (tag === 'ul' || tag === 'ol') {
         flushInlineParagraph();
-        appendListBlock(element);
+        appendListBlock(element, nextFormat);
       } else if (tag === 'p' || tag === 'div') {
         flushInlineParagraph();
         const children = Array.from(element.childNodes);
-        if (children.some(isStructuralElement)) {
-          appendNodes(children);
+        if (hasStructuralDescendant(element)) {
+          appendNodes(children, nextFormat);
         } else {
-          blocks.push({ type: 'paragraph', content: serializeInlineNodes(children) });
+          blocks.push({ type: 'paragraph', content: serializeInlineNodes(children, nextFormat) });
         }
+      } else if (hasStructuralDescendant(element)) {
+        flushInlineParagraph();
+        appendNodes(Array.from(element.childNodes), nextFormat);
       } else {
         inlineNodes.push(node);
       }
@@ -339,6 +444,26 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
   return blocks.length > 0
     ? { blocks }
     : { blocks: [{ type: 'paragraph', content: [{ text: '' }] }] };
+}
+
+/** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
+export function stripEditorDomColors(root: HTMLElement): void {
+  for (const styleTag of Array.from(root.querySelectorAll('style'))) {
+    styleTag.remove();
+  }
+  for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]'))) {
+    element.removeAttribute('color');
+    element.removeAttribute('bgcolor');
+    if (element.style) {
+      element.style.removeProperty('color');
+      element.style.removeProperty('-webkit-text-fill-color');
+      element.style.removeProperty('background-color');
+      element.style.removeProperty('background');
+      if (!element.getAttribute('style')?.trim()) {
+        element.removeAttribute('style');
+      }
+    }
+  }
 }
 
 /** Remove empty list rows when the editor loses focus, but keep empty paragraphs editable. */

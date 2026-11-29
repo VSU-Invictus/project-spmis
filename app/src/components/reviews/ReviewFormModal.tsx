@@ -16,6 +16,7 @@ import {
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
   serializeEditorTextToDocument,
+  stripEditorDomColors,
 } from './richTextDocument';
 
 export function getTagBadgeVariant(tag: string): 'purple' | 'rose' | 'amber' | 'cyan' | 'neutral' {
@@ -252,6 +253,7 @@ export function ReviewFormModal({
   const syncFromContentEditable = useCallback(() => {
     const el = editorDivRef.current;
     if (!el) return;
+    stripEditorDomColors(el);
     syncEmptyDataset(el);
     const nextDocument = serializeEditorDomToDocument(el);
     setEditorText(extractPlainText(nextDocument));
