@@ -5,15 +5,12 @@ import { queryKeys } from './queryKeys';
 export type DeleteDepartmentInput = string;
 
 async function departmentExists(id: string): Promise<boolean> {
-  for (let offset = 0; ; offset += 100) {
-    const page = await request(
-      apiClient.GET('/rest/v1/departments', {
-        params: { query: { limit: 100, offset, order: 'name.asc,id.asc' } },
-      }),
-    );
-    if (page?.some((item) => item.id === id)) return true;
-    if (!page || page.length < 100) return false;
-  }
+  const rows = await request(
+    apiClient.GET('/rest/v1/departments', {
+      params: { query: { id: `eq.${id}`, limit: 1 } },
+    }),
+  );
+  return Boolean(rows?.length);
 }
 
 export function useDeleteDepartment(
