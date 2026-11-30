@@ -125,7 +125,7 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     expect(window.sessionStorage.getItem('sb-test-auth-token')).toBeNull();
   });
 
-  it('sends password reset link to /signin and renders Set New Password form on PASSWORD_RECOVERY', async () => {
+  it('sends password reset link to /signin?mode=reset and renders Set New Password form on PASSWORD_RECOVERY', async () => {
     const user = userEvent.setup();
     renderSignIn('/signin');
 
@@ -135,7 +135,7 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     await waitFor(() => {
       expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith(
         'faculty@vsu.edu.ph',
-        expect.objectContaining({ redirectTo: expect.stringMatching(/\/signin$/) }),
+        expect.objectContaining({ redirectTo: expect.stringMatching(/\/signin\?mode=reset$/) }),
       );
     });
 
