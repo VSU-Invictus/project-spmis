@@ -14,6 +14,7 @@ import {
   deserializeDocumentToEditorHtml,
   deserializeDocumentToEditorText,
   insertCleanHtmlIntoEditor,
+  parseClipboardHtmlToDocument,
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
   serializeEditorTextToDocument,
@@ -757,9 +758,7 @@ export function ReviewFormModal({
               const pastedHtml = e.clipboardData?.getData('text/html') ?? '';
               if (/<(ul|ol|li)\b/i.test(pastedHtml) && editorDivRef.current) {
                 e.preventDefault();
-                const container = document.createElement('div');
-                container.innerHTML = pastedHtml;
-                const pastedDoc = serializeEditorDomToDocument(container);
+                const pastedDoc = parseClipboardHtmlToDocument(pastedHtml);
                 const cleanHtml = deserializeDocumentToEditorHtml(pastedDoc);
                 insertCleanHtmlIntoEditor(editorDivRef.current, cleanHtml);
                 syncFromContentEditable();

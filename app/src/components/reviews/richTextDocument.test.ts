@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractPlainText } from '../../lib/rules/review';
 import { ReviewDocumentView } from './ReviewDocumentView';
+import { ReviewFormModal } from './ReviewFormModal';
 import {
   deserializeDocumentToEditorHtml,
+  insertCleanHtmlIntoEditor,
+  parseClipboardHtmlToDocument,
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
   stripEditorDomColors,
@@ -246,5 +251,102 @@ describe('serializeEditorDomToDocument', () => {
         items: [[{ text: 'Unwrapped single bullet' }]],
       },
     ]);
+  });
+
+  it('parses clipboard HTML via inert DOMParser and strips <style>, <script>, <noscript>, <template>, and unsafe markup (#268)', () => {
+    const unsafeClipboardHtml = `
+      <style>li { color: red; font-family: " leaked-css "; }</style>
+      <script>window.__pastedScriptExecuted = true;</script>
+      <noscript>Fallback noscript text</noscript>
+      <template><p>Hidden template text</p></template>
+      <img src="x" onerror="window.__pastedImgOnerrorExecuted = true">
+      <b style="font-weight:normal">
+        <ul>
+          <li dir="ltr">
+            <style>.nested-css { display: none; }</style>
+            <p dir="ltr"><span>Clean bullet item</span></p>
+          </li>
+        </ul>
+      </b>
+    `;
+
+    const parsedDoc = parseClipboardHtmlToDocument(unsafeClipboardHtml);
+
+    expect((window as unknown as Record<string, unknown>).__pastedScriptExecuted).toBeUndefined();
+    expect((window as unknown as Record<string, unknown>).__pastedImgOnerrorExecuted).toBeUndefined();
+    expect(parsedDoc.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Clean bullet item' }]],
+      },
+    ]);
+    expect(extractPlainText(parsedDoc)).toBe('Clean bullet item');
+  });
+
+  it('insertCleanHtmlIntoEditor uses execCommand when available and avoids nesting block lists inside <p>/<strong> in DOM fallback (#268)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<p><strong>Intro text</strong></p>';
+    document.body.appendChild(editor);
+
+    const strongTextNode = editor.querySelector('strong')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(strongTextNode, strongTextNode.textContent!.length);
+    range.collapse(true);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    insertCleanHtmlIntoEditor(editor, '<ul><li>Pasted bullet</li></ul>');
+
+    // The <ul> must be a direct sibling of <p>, not nested inside <strong> or <p>.
+    expect(editor.querySelector('strong ul')).toBeNull();
+    expect(editor.querySelector('p ul')).toBeNull();
+    expect(Array.from(editor.children).map((el) => el.tagName.toLowerCase())).toEqual(['p', 'ul']);
+
+    // When document.execCommand('insertHTML') is supported, it delegates to execCommand to preserve Ctrl+Z undo.
+    const execCommandSpy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', {
+      value: execCommandSpy,
+      configurable: true,
+      writable: true,
+    });
+    insertCleanHtmlIntoEditor(editor, '<ul><li>Undo-safe item</li></ul>');
+    expect(execCommandSpy).toHaveBeenCalledWith('insertHTML', false, '<ul><li>Undo-safe item</li></ul>');
+    // @ts-expect-error cleanup mocked execCommand in jsdom
+    delete document.execCommand;
+  });
+
+  it('handles onPaste in ReviewFormModal for single-bullet Google Docs HTML while stripping <style> and unsafe elements (#268)', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ReviewFormModal, {
+          isOpen: true,
+          onClose: () => undefined,
+          mode: 'create',
+          asPage: true,
+          studentId: '45b54332-e470-4c21-a839-7428c4f6bf42',
+          studentName: 'Maria Santos',
+        }),
+      ),
+    );
+
+    const editor = screen.getByRole('textbox', { name: /Review text/i });
+    const pastedHtml =
+      '<style>body { color: purple; }</style><img src="x" onerror="throw new Error(\'XSS\')"><b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>Single pasted bullet</span></p></li></ul></b>';
+
+    fireEvent.paste(editor, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/html' ? pastedHtml : ''),
+      },
+    });
+
+    expect(editor.innerHTML).toBe('<ul><li>Single pasted bullet</li></ul>');
+    expect(screen.getByTestId('review-word-counter')).toHaveTextContent('3 / 500 words');
   });
 });
