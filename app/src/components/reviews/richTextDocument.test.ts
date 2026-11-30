@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 import { extractPlainText } from '../../lib/rules/review';
 import { ReviewDocumentView } from './ReviewDocumentView';
+import { ReviewFormModal } from './ReviewFormModal';
 import {
   deserializeDocumentToEditorHtml,
   removeEmptyListItemsFromEditorDom,
@@ -175,13 +178,23 @@ describe('serializeEditorDomToDocument', () => {
     editor.innerHTML =
       '<b style="font-weight:normal"><ul><li style="color: #000000;"><span style="color: rgb(255, 255, 255); background-color: #000; font-weight: 700;">White</span></li><li><font color="#000000" style="font-style: italic; color: black;">Black</font></li></ul></b>';
 
-    stripEditorDomColors(editor);
+    expect( stripEditorDomColors(editor) ).toBe(true);
 
     for (const el of Array.from(editor.querySelectorAll<HTMLElement>('*'))) {
       expect(el.style.color).toBe('');
       expect(el.style.backgroundColor).toBe('');
       expect(el.getAttribute('color')).toBeNull();
     }
+
+    // Calling stripEditorDomColors again when no color styles remain must not mutate the DOM.
+    let mutationCount = 0;
+    const observer = new MutationObserver((records) => {
+      mutationCount += records.length;
+    });
+    observer.observe(editor, { attributes: true, childList: true, subtree: true });
+    expect(stripEditorDomColors(editor)).toBe(false);
+    observer.disconnect();
+    expect(mutationCount).toBe(0);
 
     expect(serializeEditorDomToDocument(editor).blocks).toEqual([
       {
@@ -192,5 +205,53 @@ describe('serializeEditorDomToDocument', () => {
         ],
       },
     ]);
+  });
+
+  it('sanitizes inline colors on paste in ReviewFormModal without mutating the editor DOM during normal typing (#271)', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ReviewFormModal, {
+          isOpen: true,
+          onClose: () => undefined,
+          mode: 'create',
+          asPage: true,
+          studentId: '45b54332-e470-4c21-a839-7428c4f6bf42',
+          studentName: 'Maria Santos',
+        }),
+      ),
+    );
+
+    const editor = screen.getByRole('textbox', { name: /Review text/i });
+
+    // 1. Normal typing input must not strip or mutate DOM attributes inside the editor (preserving Ctrl+Z undo history).
+    editor.innerHTML = '<p><span style="font-weight: 700;">Typed bold text</span></p>';
+    let typingMutations = 0;
+    const observer = new MutationObserver((records) => {
+      typingMutations += records.filter((r) => r.target !== editor || r.attributeName !== 'data-empty').length;
+    });
+    observer.observe(editor, { attributes: true, childList: true, subtree: true });
+    fireEvent.input(editor, { inputType: 'insertText' });
+    observer.disconnect();
+
+    expect(typingMutations).toBe(0);
+    expect(screen.getByTestId('review-word-counter')).toHaveTextContent('3 / 500 words');
+
+    // 2. Paste event followed by input strips inline colors while preserving list and bold/italic formatting.
+    editor.innerHTML =
+      '<b style="font-weight:normal"><ul><li style="color: #ffffff;"><span style="color: #000000; background-color: #ffffff; font-weight: 700;">Pasted item</span></li></ul></b>';
+    fireEvent.paste(editor);
+    fireEvent.input(editor, { inputType: 'insertFromPaste' });
+
+    const pastedItem = editor.querySelector('span')!;
+    expect(pastedItem.style.color).toBe('');
+    expect(pastedItem.style.backgroundColor).toBe('');
+    expect(pastedItem.style.fontWeight).toBe('700');
+    expect(screen.getByTestId('review-word-counter')).toHaveTextContent('2 / 500 words');
   });
 });
