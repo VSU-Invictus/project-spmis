@@ -47,16 +47,28 @@ export default function SignInPage() {
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
       const activeSession = data.session;
+      const urlHasRecoveryCallback =
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('type=recovery') ||
+          new URLSearchParams(window.location.search).get('type') === 'recovery' ||
+          new URLSearchParams(window.location.search).has('code'));
+      if (!activeSession && !urlHasRecoveryCallback) {
+        clearPasswordRecoveryPending();
+        setIsRecoveryMode(false);
+        if (requestedResetMode) {
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('mode');
+          setSearchParams(nextParams, { replace: true });
+          setError('Password reset requires a valid recovery link from your email. Enter your email and click "Forgot password?" to request one.');
+        }
+        setHasSession(false);
+        return;
+      }
       const recovery = isPasswordRecoverySession(activeSession?.access_token, {
         allowAmrCheck: requestedResetMode,
       });
       if (recovery) {
         setIsRecoveryMode(true);
-      } else if (requestedResetMode && !activeSession) {
-        const nextParams = new URLSearchParams(searchParams);
-        nextParams.delete('mode');
-        setSearchParams(nextParams, { replace: true });
-        setError('Password reset requires a valid recovery link from your email. Enter your email and click "Forgot password?" to request one.');
       }
       setHasSession(Boolean(activeSession));
     });
