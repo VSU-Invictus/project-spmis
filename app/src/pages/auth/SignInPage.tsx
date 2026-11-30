@@ -43,9 +43,10 @@ export default function SignInPage() {
   useEffect(() => {
     if (!supabase) { setHasSession(false); return; }
     let active = true;
+    let sawAuthEvent = false;
     const requestedResetMode = searchParams.get('mode') === 'reset';
     void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
+      if (!active || sawAuthEvent) return;
       const activeSession = data.session;
       const urlHasRecoveryCallback =
         typeof window !== 'undefined' &&
@@ -74,6 +75,7 @@ export default function SignInPage() {
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      sawAuthEvent = true;
       if (event === 'SIGNED_OUT') {
         clearPasswordRecoveryPending();
         setAuthPersistence(true);
