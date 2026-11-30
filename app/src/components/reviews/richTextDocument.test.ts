@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { cleanup, render } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createElement } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractPlainText } from '../../lib/rules/review';
 import { reviewSchema } from '../../lib/validation/review';
 import { ReviewDocumentView } from './ReviewDocumentView';
+import { ReviewFormModal } from './ReviewFormModal';
 import {
   deserializeDocumentToEditorHtml,
+  insertCleanHtmlIntoEditor,
+  parseClipboardHtmlToDocument,
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
   stripEditorDomColors,
@@ -193,6 +198,157 @@ describe('serializeEditorDomToDocument', () => {
         ],
       },
     ]);
+  });
+
+  it('strips trailing newlines from Google Docs list items wrapped in <p> blocks (#268)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML =
+      '<b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>Punctual</span></p></li><li dir="ltr"><p dir="ltr"><span style="font-weight:700">Helpful</span></p></li><li dir="ltr"><p dir="ltr">Line one</p><p dir="ltr">Line two</p></li></ul></b>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [
+          [{ text: 'Punctual' }],
+          [{ text: 'Helpful', bold: true }],
+          [{ text: 'Line one\nLine two' }],
+        ],
+      },
+    ]);
+  });
+
+  it('preserves a single plain-text bullet or a single bullet with two paragraphs pasted from Google Docs (#268)', () => {
+    const singleBulletEditor = document.createElement('div');
+    singleBulletEditor.innerHTML =
+      '<b style="font-weight:normal"><ul style="margin-top:0;margin-bottom:0;"><li dir="ltr" style="list-style-type:disc;"><p dir="ltr"><span>Single plain bullet</span></p></li></ul></b>';
+
+    expect(serializeEditorDomToDocument(singleBulletEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Single plain bullet' }]],
+      },
+    ]);
+
+    const twoParagraphSingleBulletEditor = document.createElement('div');
+    twoParagraphSingleBulletEditor.innerHTML =
+      '<b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>First paragraph in bullet</span></p><p dir="ltr"><span>Second paragraph in bullet</span></p></li></ul></b>';
+
+    expect(serializeEditorDomToDocument(twoParagraphSingleBulletEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'First paragraph in bullet\nSecond paragraph in bullet' }]],
+      },
+    ]);
+
+    const orphanLiEditor = document.createElement('div');
+    orphanLiEditor.innerHTML =
+      '<b style="font-weight:normal"><li dir="ltr"><p dir="ltr"><span>Unwrapped single bullet</span></p></li></b>';
+
+    expect(serializeEditorDomToDocument(orphanLiEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Unwrapped single bullet' }]],
+      },
+    ]);
+  });
+
+  it('parses clipboard HTML via inert DOMParser and strips <style>, <script>, <noscript>, <template>, and unsafe markup (#268)', () => {
+    const unsafeClipboardHtml = `
+      <style>li { color: red; font-family: " leaked-css "; }</style>
+      <script>window.__pastedScriptExecuted = true;</script>
+      <noscript>Fallback noscript text</noscript>
+      <template><p>Hidden template text</p></template>
+      <img src="x" onerror="window.__pastedImgOnerrorExecuted = true">
+      <b style="font-weight:normal">
+        <ul>
+          <li dir="ltr">
+            <style>.nested-css { display: none; }</style>
+            <p dir="ltr"><span>Clean bullet item</span></p>
+          </li>
+        </ul>
+      </b>
+    `;
+
+    const parsedDoc = parseClipboardHtmlToDocument(unsafeClipboardHtml);
+
+    expect((window as unknown as Record<string, unknown>).__pastedScriptExecuted).toBeUndefined();
+    expect((window as unknown as Record<string, unknown>).__pastedImgOnerrorExecuted).toBeUndefined();
+    expect(parsedDoc.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Clean bullet item' }]],
+      },
+    ]);
+    expect(extractPlainText(parsedDoc)).toBe('Clean bullet item');
+  });
+
+  it('insertCleanHtmlIntoEditor uses execCommand when available and avoids nesting block lists inside <p>/<strong> in DOM fallback (#268)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<p><strong>Intro text</strong></p>';
+    document.body.appendChild(editor);
+
+    const strongTextNode = editor.querySelector('strong')!.firstChild!;
+    const range = document.createRange();
+    range.setStart(strongTextNode, strongTextNode.textContent!.length);
+    range.collapse(true);
+    const selection = window.getSelection()!;
+    selection.removeAllRanges();
+    selection.addRange(range);
+
+    insertCleanHtmlIntoEditor(editor, '<ul><li>Pasted bullet</li></ul>');
+
+    // The <ul> must be a direct sibling of <p>, not nested inside <strong> or <p>.
+    expect(editor.querySelector('strong ul')).toBeNull();
+    expect(editor.querySelector('p ul')).toBeNull();
+    expect(Array.from(editor.children).map((el) => el.tagName.toLowerCase())).toEqual(['p', 'ul']);
+
+    // When document.execCommand('insertHTML') is supported, it delegates to execCommand to preserve Ctrl+Z undo.
+    const execCommandSpy = vi.fn(() => true);
+    Object.defineProperty(document, 'execCommand', {
+      value: execCommandSpy,
+      configurable: true,
+      writable: true,
+    });
+    insertCleanHtmlIntoEditor(editor, '<ul><li>Undo-safe item</li></ul>');
+    expect(execCommandSpy).toHaveBeenCalledWith('insertHTML', false, '<ul><li>Undo-safe item</li></ul>');
+    // @ts-expect-error cleanup mocked execCommand in jsdom
+    delete document.execCommand;
+  });
+
+  it('handles onPaste in ReviewFormModal for single-bullet Google Docs HTML while stripping <style> and unsafe elements (#268)', () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+
+    render(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        createElement(ReviewFormModal, {
+          isOpen: true,
+          onClose: () => undefined,
+          mode: 'create',
+          asPage: true,
+          studentId: '45b54332-e470-4c21-a839-7428c4f6bf42',
+          studentName: 'Maria Santos',
+        }),
+      ),
+    );
+
+    const editor = screen.getByRole('textbox', { name: /Review text/i });
+    const pastedHtml =
+      '<style>body { color: purple; }</style><img src="x" onerror="throw new Error(\'XSS\')"><b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>Single pasted bullet</span></p></li></ul></b>';
+
+    fireEvent.paste(editor, {
+      clipboardData: {
+        getData: (type: string) => (type === 'text/html' ? pastedHtml : ''),
+      },
+    });
+
+    expect(editor.innerHTML).toBe('<ul><li>Single pasted bullet</li></ul>');
+    expect(screen.getByTestId('review-word-counter')).toHaveTextContent('3 / 500 words');
   });
 });
 
