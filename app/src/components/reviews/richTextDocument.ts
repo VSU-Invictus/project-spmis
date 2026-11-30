@@ -322,6 +322,9 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     const listTag = element.tagName.toLowerCase() === 'ol' ? 'ol' : 'ul';
     const listType = listTag === 'ul' ? 'bullet_list' : 'ordered_list';
     let items: RichTextRun[][] = [];
+    let prose: RichTextRun[][] = [];
+    let inlineProse: RichTextRun[] = [];
+    let canContinueItem = false;
 
     const flushItems = () => {
       if (items.length > 0) {
@@ -330,8 +333,70 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       }
     };
 
+    const finishParagraph = () => {
+      const content = inlineProse;
+      inlineProse = [];
+      if (!runsHaveContent(content)) return;
+
+      // Discard indentation around the prose while keeping whitespace between its runs.
+      while (!content[0].text.trim()) content.shift();
+      while (!content[content.length - 1].text.trim()) content.pop();
+      content[0].text = content[0].text.trimStart();
+      const lastRun = content[content.length - 1];
+      lastRun.text = lastRun.text.trimEnd();
+      prose.push(content);
+    };
+
+    const flushProse = () => {
+      finishParagraph();
+      if (prose.length === 0) return;
+      flushItems();
+      for (const content of prose) blocks.push({ type: 'paragraph', content });
+      prose = [];
+    };
+
+    const appendItem = (runs: RichTextRun[]) => {
+      if (!runsHaveContent(runs)) return;
+      finishParagraph();
+
+      const previousItem = items[items.length - 1];
+      if (listTag === 'ol' && canContinueItem && previousItem) {
+        // Keep the two real rows in one ordered block so the second row keeps its number.
+        for (const paragraph of prose) {
+          if (!previousItem[previousItem.length - 1].text.endsWith('\n')) {
+            appendTextRun(previousItem, '\n', {});
+          }
+          for (const run of paragraph) appendTextRun(previousItem, run.text, run);
+        }
+        prose = [];
+      } else {
+        flushProse();
+      }
+
+      items.push(runs);
+      canContinueItem = true;
+    };
+
+    const appendNestedList = (list: HTMLElement, tag: string, format: InlineFormat) => {
+      flushProse();
+      if (tag === listTag) {
+        // Keep prose from borrowing a row across two separate DOM lists.
+        canContinueItem = false;
+        collectFromListContainer(list, format);
+        flushProse();
+        canContinueItem = false;
+      } else {
+        flushItems();
+        appendListBlock(list, format);
+      }
+    };
+
     const collectFromListContainer = (container: HTMLElement, format: InlineFormat) => {
-      for (const child of Array.from(container.children)) {
+      for (const child of Array.from(container.childNodes)) {
+        if (child.nodeType !== Node.ELEMENT_NODE) {
+          appendInlineNode(child, inlineProse, format);
+          continue;
+        }
         const childEl = child as HTMLElement;
         const childTag = childEl.tagName.toLowerCase();
         const childFormat = resolveElementInlineFormat(childEl, format);
@@ -339,22 +404,22 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
         if (childTag === 'li') {
           collectListItem(childEl, childFormat);
         } else if (childTag === 'ul' || childTag === 'ol') {
-          if (childTag === listTag) {
-            collectFromListContainer(childEl, childFormat);
-          } else {
-            flushItems();
-            appendListBlock(childEl, childFormat);
-          }
-        } else if (childEl.querySelector('li, ul, ol')) {
+          appendNestedList(childEl, childTag, childFormat);
+        } else if (childTag === 'p' || childTag === 'div') {
+          finishParagraph();
           collectFromListContainer(childEl, childFormat);
+          finishParagraph();
+        } else if (childEl.querySelector('p, div, li, ul, ol')) {
+          collectFromListContainer(childEl, childFormat);
+        } else {
+          appendInlineNode(child, inlineProse, format);
         }
       }
     };
 
     const collectListItem = (liElement: HTMLElement, liFormat: InlineFormat) => {
       if (!liElement.querySelector('ul, ol')) {
-        const runs = serializeInlineNodes(Array.from(liElement.childNodes), liFormat);
-        if (runsHaveContent(runs)) items.push(runs);
+        appendItem(serializeInlineNodes(liElement.childNodes, liFormat));
         return;
       }
 
@@ -363,7 +428,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
         if (inlineSegment.length === 0) return;
         const runs = serializeInlineNodes(inlineSegment, liFormat);
         inlineSegment = [];
-        if (runsHaveContent(runs)) items.push(runs);
+        appendItem(runs);
       };
 
       const walkItemChildren = (nodes: readonly Node[], currentFormat: InlineFormat) => {
@@ -377,12 +442,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
           const nextFormat = resolveElementInlineFormat(childEl, currentFormat);
           if (childTag === 'ul' || childTag === 'ol') {
             flushInlineSegment();
-            if (childTag === listTag) {
-              collectFromListContainer(childEl, nextFormat);
-            } else {
-              flushItems();
-              appendListBlock(childEl, nextFormat);
-            }
+            appendNestedList(childEl, childTag, nextFormat);
           } else if (childEl.querySelector('ul, ol')) {
             flushInlineSegment();
             walkItemChildren(Array.from(childEl.childNodes), nextFormat);
@@ -397,6 +457,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     };
 
     collectFromListContainer(element, inheritedFormat);
+    flushProse();
     flushItems();
   };
 
@@ -469,23 +530,14 @@ export function stripEditorDomColors(root: HTMLElement): void {
 /** Remove empty list rows when the editor loses focus, but keep empty paragraphs editable. */
 export function removeEmptyListItemsFromEditorDom(root: HTMLElement): boolean {
   let removedAny = false;
-  const lists = Array.from(root.querySelectorAll('ul, ol')).reverse();
+  const listElements = Array.from(root.querySelectorAll('ul, ol, li')).reverse();
 
-  for (const list of lists) {
-    for (const item of Array.from(list.children)) {
-      if (item.tagName.toLowerCase() !== 'li') continue;
-      const hasNestedList = item.querySelector('ul, ol') !== null;
-      const hasText = (item.textContent ?? '').replace(/\u200B/g, '').trim().length > 0;
-      if (!hasText && !hasNestedList) {
-        item.remove();
-        removedAny = true;
-      }
-    }
+  for (const element of listElements) {
+    if (element.matches('li') && !element.parentElement?.closest('ul, ol')) continue;
+    if (element.textContent?.replace(/\u200B/g, '').trim()) continue;
 
-    if (!Array.from(list.children).some((item) => item.tagName.toLowerCase() === 'li')) {
-      list.remove();
-      removedAny = true;
-    }
+    element.remove();
+    removedAny = true;
   }
 
   return removedAny;
