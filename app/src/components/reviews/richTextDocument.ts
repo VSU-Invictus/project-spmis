@@ -276,6 +276,18 @@ function appendTextRun(runs: RichTextRun[], rawText: string, format: InlineForma
   runs.push({ text, ...(bold ? { bold: true } : {}), ...(italic ? { italic: true } : {}) });
 }
 
+const IGNORED_NON_CONTENT_TAGS = new Set([
+  'style',
+  'script',
+  'noscript',
+  'template',
+  'head',
+  'meta',
+  'title',
+  'link',
+  'svg',
+]);
+
 function appendInlineNode(node: Node, runs: RichTextRun[], format: InlineFormat): void {
   if (node.nodeType === Node.TEXT_NODE) {
     appendTextRun(runs, node.nodeValue ?? '', format);
@@ -285,6 +297,7 @@ function appendInlineNode(node: Node, runs: RichTextRun[], format: InlineFormat)
 
   const element = node as HTMLElement;
   const tag = element.tagName.toLowerCase();
+  if (IGNORED_NON_CONTENT_TAGS.has(tag)) return;
   if (tag === 'br') {
     appendTextRun(runs, '\n', format);
     return;
@@ -306,12 +319,26 @@ function serializeInlineNodes(nodes: Iterable<Node>, initialFormat: InlineFormat
   return runs.length > 0 ? runs : [{ text: '' }];
 }
 
+function trimTrailingListItemNewlines(runs: readonly RichTextRun[]): RichTextRun[] {
+  const result = runs.map((run) => ({ ...run }));
+  while (result.length > 0) {
+    const last = result[result.length - 1];
+    const trimmedText = (last.text ?? '').replace(/\n+$/u, '');
+    if (trimmedText.length > 0) {
+      last.text = trimmedText;
+      break;
+    }
+    result.pop();
+  }
+  return result.length > 0 ? result : [{ text: '' }];
+}
+
 function runsHaveContent(runs: readonly RichTextRun[]): boolean {
   return runs.some((run) => Boolean(run.text?.trim()));
 }
 
 function hasStructuralDescendant(element: HTMLElement): boolean {
-  return element.querySelector('p, div, ul, ol') !== null;
+  return element.querySelector('p, div, ul, ol, li') !== null;
 }
 
 /** Build the review contract document from editor nodes without parsing user text as markup. */
@@ -319,21 +346,28 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
   const blocks: ReviewBlock[] = [];
 
   const appendListBlock = (element: HTMLElement, inheritedFormat: InlineFormat) => {
-    const listTag = element.tagName.toLowerCase() === 'ol' ? 'ol' : 'ul';
+    const rawTag = element.tagName.toLowerCase();
+    const listTag = rawTag === 'ol' ? 'ol' : 'ul';
     const listType = listTag === 'ul' ? 'bullet_list' : 'ordered_list';
     let items: RichTextRun[][] = [];
 
+    const mergeIntoPreviousBulletList = rawTag === 'li';
     const flushItems = () => {
-      if (items.length > 0) {
+      if (items.length === 0) return;
+      const previousBlock = blocks[blocks.length - 1];
+      if (mergeIntoPreviousBulletList && previousBlock && previousBlock.type === 'bullet_list') {
+        previousBlock.items.push(...items);
+      } else {
         blocks.push({ type: listType, items });
-        items = [];
       }
+      items = [];
     };
 
     const collectFromListContainer = (container: HTMLElement, format: InlineFormat) => {
       for (const child of Array.from(container.children)) {
         const childEl = child as HTMLElement;
         const childTag = childEl.tagName.toLowerCase();
+        if (IGNORED_NON_CONTENT_TAGS.has(childTag)) continue;
         const childFormat = resolveElementInlineFormat(childEl, format);
 
         if (childTag === 'li') {
@@ -352,8 +386,18 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     };
 
     const collectListItem = (liElement: HTMLElement, liFormat: InlineFormat) => {
+      const hasBlockChild = liElement.querySelector('p, div, ul, ol') !== null;
+      const filterBlockIndentation = (nodes: readonly Node[]) =>
+        hasBlockChild
+          ? nodes.filter(
+              (node) => node.nodeType !== Node.TEXT_NODE || /\S/.test(node.nodeValue ?? '')
+            )
+          : nodes;
+
       if (!liElement.querySelector('ul, ol')) {
-        const runs = serializeInlineNodes(Array.from(liElement.childNodes), liFormat);
+        const runs = trimTrailingListItemNewlines(
+          serializeInlineNodes(filterBlockIndentation(Array.from(liElement.childNodes)), liFormat)
+        );
         if (runsHaveContent(runs)) items.push(runs);
         return;
       }
@@ -361,7 +405,9 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       let inlineSegment: Node[] = [];
       const flushInlineSegment = () => {
         if (inlineSegment.length === 0) return;
-        const runs = serializeInlineNodes(inlineSegment, liFormat);
+        const runs = trimTrailingListItemNewlines(
+          serializeInlineNodes(filterBlockIndentation(inlineSegment), liFormat)
+        );
         inlineSegment = [];
         if (runsHaveContent(runs)) items.push(runs);
       };
@@ -374,6 +420,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
           }
           const childEl = child as HTMLElement;
           const childTag = childEl.tagName.toLowerCase();
+          if (IGNORED_NON_CONTENT_TAGS.has(childTag)) continue;
           const nextFormat = resolveElementInlineFormat(childEl, currentFormat);
           if (childTag === 'ul' || childTag === 'ol') {
             flushInlineSegment();
@@ -396,7 +443,11 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       flushInlineSegment();
     };
 
-    collectFromListContainer(element, inheritedFormat);
+    if (rawTag === 'li') {
+      collectListItem(element, inheritedFormat);
+    } else {
+      collectFromListContainer(element, inheritedFormat);
+    }
     flushItems();
   };
 
@@ -417,8 +468,9 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
 
       const element = node as HTMLElement;
       const tag = element.tagName.toLowerCase();
+      if (IGNORED_NON_CONTENT_TAGS.has(tag)) continue;
       const nextFormat = resolveElementInlineFormat(element, inheritedFormat);
-      if (tag === 'ul' || tag === 'ol') {
+      if (tag === 'ul' || tag === 'ol' || tag === 'li') {
         flushInlineParagraph();
         appendListBlock(element, nextFormat);
       } else if (tag === 'p' || tag === 'div') {
@@ -446,10 +498,123 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     : { blocks: [{ type: 'paragraph', content: [{ text: '' }] }] };
 }
 
+/**
+ * Parse untrusted clipboard HTML in an inert DOMParser document (never via live element.innerHTML)
+ * so inline event handlers like `<img src=x onerror=...>` or `<script>` cannot execute, and strip
+ * non-content elements (`style`, `script`, `noscript`, `template`) before serializing.
+ */
+export function parseClipboardHtmlToDocument(pastedHtml: string): ReviewDocument {
+  // DOMParser always parses with scripting disabled, which causes HTML5 to close <head><noscript>
+  // on text content and spill <noscript> inner text into <body>. Remove <noscript> blocks first.
+  const withoutNoscript = pastedHtml.replace(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, '');
+  const parsedDoc = new DOMParser().parseFromString(withoutNoscript, 'text/html');
+  const body = parsedDoc.body;
+  for (const ignored of Array.from(
+    body.querySelectorAll('style, script, noscript, template, head, meta, title, link, svg')
+  )) {
+    ignored.remove();
+  }
+  return serializeEditorDomToDocument(body);
+}
+
+function placeCaretAtEnd(element: HTMLElement): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const selection = window.getSelection?.();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+function buildFragmentFromCleanHtml(ownerDocument: Document, cleanHtml: string): {
+  fragment: DocumentFragment;
+  lastNode: Node | null;
+} {
+  const parsed = new DOMParser().parseFromString(cleanHtml, 'text/html');
+  const fragment = ownerDocument.createDocumentFragment();
+  let lastNode: Node | null = null;
+  for (const child of Array.from(parsed.body.childNodes)) {
+    lastNode = fragment.appendChild(ownerDocument.importNode(child, true));
+  }
+  return { fragment, lastNode };
+}
+
+/**
+ * Insert sanitized editor HTML at the current selection so browsers do not unwrap
+ * single-item pasted lists (`<ul><li><p>...</p></li></ul>`).
+ * Prefers `document.execCommand('insertHTML')` to preserve native `Ctrl+Z` undo history
+ * and avoid nesting block lists inside `<p>` or `<strong>` tags, with a block-aware
+ * DOM fallback for environments where `execCommand` is unavailable (e.g., jsdom).
+ */
+export function insertCleanHtmlIntoEditor(editor: HTMLElement, cleanHtml: string): void {
+  if (!cleanHtml) return;
+  const ownerDocument = editor.ownerDocument ?? document;
+
+  if (typeof ownerDocument.execCommand === 'function') {
+    try {
+      editor.focus();
+      if (ownerDocument.execCommand('insertHTML', false, cleanHtml)) {
+        return;
+      }
+    } catch {
+      // Fall through to DOM insertion in environments like jsdom where execCommand is unimplemented.
+    }
+  }
+
+  const isEmpty =
+    !(editor.textContent ?? '').replace(/[\n\r\t\u200B-\u200D\uFEFF]/g, '').trim() &&
+    !editor.querySelector('ul, ol, li');
+  if (isEmpty) {
+    const { fragment } = buildFragmentFromCleanHtml(ownerDocument, cleanHtml);
+    editor.replaceChildren(fragment);
+    placeCaretAtEnd(editor);
+    return;
+  }
+
+  const selection = typeof window !== 'undefined' ? window.getSelection?.() : null;
+  if (selection && selection.rangeCount > 0 && editor.contains(selection.anchorNode)) {
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const { fragment, lastNode } = buildFragmentFromCleanHtml(ownerDocument, cleanHtml);
+    const hasBlockNodes = /<(ul|ol|p|div)\b/i.test(cleanHtml);
+
+    let topLevelAnchorChild: Node | null = range.startContainer;
+    while (topLevelAnchorChild && topLevelAnchorChild.parentNode !== editor) {
+      topLevelAnchorChild = topLevelAnchorChild.parentNode;
+    }
+
+    if (
+      hasBlockNodes &&
+      topLevelAnchorChild &&
+      topLevelAnchorChild !== editor &&
+      topLevelAnchorChild.nodeType === Node.ELEMENT_NODE
+    ) {
+      topLevelAnchorChild.parentNode?.insertBefore(fragment, topLevelAnchorChild.nextSibling);
+    } else {
+      range.insertNode(fragment);
+    }
+
+    if (lastNode && lastNode.parentNode) {
+      const nextRange = ownerDocument.createRange();
+      nextRange.setStartAfter(lastNode);
+      nextRange.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(nextRange);
+    }
+    return;
+  }
+
+  const { fragment } = buildFragmentFromCleanHtml(ownerDocument, cleanHtml);
+  editor.appendChild(fragment);
+  placeCaretAtEnd(editor);
+}
+
 /** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
 export function stripEditorDomColors(root: HTMLElement): void {
-  for (const styleTag of Array.from(root.querySelectorAll('style'))) {
-    styleTag.remove();
+  for (const nonContentTag of Array.from(root.querySelectorAll('style, script, noscript, template'))) {
+    nonContentTag.remove();
   }
   for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]'))) {
     element.removeAttribute('color');
