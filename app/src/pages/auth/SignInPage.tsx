@@ -160,7 +160,7 @@ export default function SignInPage() {
     setError(''); setNotice(''); setBusy(true);
     try {
       setAuthPersistence(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/signin` });
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/signin?mode=reset` });
       if (resetError) setError(resetError.message);
       else setNotice(`If an account exists for ${email.trim()}, a password reset link has been sent to that email inbox. Open the link from your email to set a new password.`);
     } catch { setError('Unable to send a reset link. Please try again.'); }
