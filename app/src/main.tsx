@@ -129,15 +129,15 @@ const AUTH_SIGNIN_PATHS = new Set(['/', '/signin', '/login', '/signup']);
 export function RootLayout() {
   const { mockRole, setMockRole } = useSession();
   const location = useLocation();
-  const showMockRole = !['/', '/signin', '/login', '/signup'].includes(location.pathname);
+  const normalizedPathname =
+    location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
+  const showMockRole = !AUTH_SIGNIN_PATHS.has(normalizedPathname);
 
   useEffect(() => {
-    const normalizedPathname =
-      location.pathname.length > 1 ? location.pathname.replace(/\/+$/, '') : location.pathname;
     if (!AUTH_SIGNIN_PATHS.has(normalizedPathname)) {
       clearPasswordRecoveryPending();
     }
-  }, [location.pathname]);
+  }, [normalizedPathname]);
   // Keep the mock-role control above the bottom-right version label.
   const isAdminFaculty = Boolean(matchPath('/admin/faculty', location.pathname));
   const mockRoleBottom = isAdminFaculty ? 'var(--faculty-mock-role-bottom, 56px)' : 56;
