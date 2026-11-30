@@ -306,6 +306,20 @@ function serializeInlineNodes(nodes: Iterable<Node>, initialFormat: InlineFormat
   return runs.length > 0 ? runs : [{ text: '' }];
 }
 
+function trimTrailingListItemNewlines(runs: readonly RichTextRun[]): RichTextRun[] {
+  const result = runs.map((run) => ({ ...run }));
+  while (result.length > 0) {
+    const last = result[result.length - 1];
+    const trimmedText = (last.text ?? '').replace(/\n+$/u, '');
+    if (trimmedText.length > 0) {
+      last.text = trimmedText;
+      break;
+    }
+    result.pop();
+  }
+  return result.length > 0 ? result : [{ text: '' }];
+}
+
 function runsHaveContent(runs: readonly RichTextRun[]): boolean {
   return runs.some((run) => Boolean(run.text?.trim()));
 }
@@ -353,7 +367,9 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
 
     const collectListItem = (liElement: HTMLElement, liFormat: InlineFormat) => {
       if (!liElement.querySelector('ul, ol')) {
-        const runs = serializeInlineNodes(Array.from(liElement.childNodes), liFormat);
+        const runs = trimTrailingListItemNewlines(
+          serializeInlineNodes(Array.from(liElement.childNodes), liFormat)
+        );
         if (runsHaveContent(runs)) items.push(runs);
         return;
       }
@@ -361,7 +377,9 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       let inlineSegment: Node[] = [];
       const flushInlineSegment = () => {
         if (inlineSegment.length === 0) return;
-        const runs = serializeInlineNodes(inlineSegment, liFormat);
+        const runs = trimTrailingListItemNewlines(
+          serializeInlineNodes(inlineSegment, liFormat)
+        );
         inlineSegment = [];
         if (runsHaveContent(runs)) items.push(runs);
       };

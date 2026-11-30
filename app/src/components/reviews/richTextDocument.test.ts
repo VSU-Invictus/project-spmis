@@ -193,4 +193,23 @@ describe('serializeEditorDomToDocument', () => {
       },
     ]);
   });
+
+  it('strips trailing newlines from Google Docs list items wrapped in <p> blocks (#268)', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML =
+      '<b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>Punctual</span></p></li><li dir="ltr"><p dir="ltr"><span style="font-weight:700">Helpful</span></p></li><li dir="ltr"><p dir="ltr">Line one</p><p dir="ltr">Line two</p></li></ul></b>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [
+          [{ text: 'Punctual' }],
+          [{ text: 'Helpful', bold: true }],
+          [{ text: 'Line one\nLine two' }],
+        ],
+      },
+    ]);
+  });
 });
