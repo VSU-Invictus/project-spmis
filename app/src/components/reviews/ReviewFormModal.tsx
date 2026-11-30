@@ -13,6 +13,7 @@ import type { Review } from '../../hooks/useStudentReviews';
 import {
   deserializeDocumentToEditorHtml,
   deserializeDocumentToEditorText,
+  insertCleanHtmlIntoEditor,
   removeEmptyListItemsFromEditorDom,
   serializeEditorDomToDocument,
   serializeEditorTextToDocument,
@@ -752,6 +753,19 @@ export function ReviewFormModal({
             data-invalid={Boolean(bodyFieldError || isOverWordLimit) || undefined}
             data-empty={!editorText.trim() ? 'true' : undefined}
             data-placeholder="Describe how you worked with this student and what you observed."
+            onPaste={(e) => {
+              const pastedHtml = e.clipboardData?.getData('text/html') ?? '';
+              if (/<(ul|ol|li)\b/i.test(pastedHtml) && editorDivRef.current) {
+                e.preventDefault();
+                const container = document.createElement('div');
+                container.innerHTML = pastedHtml;
+                const pastedDoc = serializeEditorDomToDocument(container);
+                const cleanHtml = deserializeDocumentToEditorHtml(pastedDoc);
+                insertCleanHtmlIntoEditor(editorDivRef.current, cleanHtml);
+                syncFromContentEditable();
+                updateToolbarActiveState();
+              }
+            }}
             onInput={() => {
               syncFromContentEditable();
               updateToolbarActiveState();

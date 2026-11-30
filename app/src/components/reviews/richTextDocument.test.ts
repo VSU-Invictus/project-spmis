@@ -212,4 +212,39 @@ describe('serializeEditorDomToDocument', () => {
       },
     ]);
   });
+
+  it('preserves a single plain-text bullet or a single bullet with two paragraphs pasted from Google Docs (#268)', () => {
+    const singleBulletEditor = document.createElement('div');
+    singleBulletEditor.innerHTML =
+      '<b style="font-weight:normal"><ul style="margin-top:0;margin-bottom:0;"><li dir="ltr" style="list-style-type:disc;"><p dir="ltr"><span>Single plain bullet</span></p></li></ul></b>';
+
+    expect(serializeEditorDomToDocument(singleBulletEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Single plain bullet' }]],
+      },
+    ]);
+
+    const twoParagraphSingleBulletEditor = document.createElement('div');
+    twoParagraphSingleBulletEditor.innerHTML =
+      '<b style="font-weight:normal"><ul><li dir="ltr"><p dir="ltr"><span>First paragraph in bullet</span></p><p dir="ltr"><span>Second paragraph in bullet</span></p></li></ul></b>';
+
+    expect(serializeEditorDomToDocument(twoParagraphSingleBulletEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'First paragraph in bullet\nSecond paragraph in bullet' }]],
+      },
+    ]);
+
+    const orphanLiEditor = document.createElement('div');
+    orphanLiEditor.innerHTML =
+      '<b style="font-weight:normal"><li dir="ltr"><p dir="ltr"><span>Unwrapped single bullet</span></p></li></b>';
+
+    expect(serializeEditorDomToDocument(orphanLiEditor).blocks).toEqual([
+      {
+        type: 'bullet_list',
+        items: [[{ text: 'Unwrapped single bullet' }]],
+      },
+    ]);
+  });
 });

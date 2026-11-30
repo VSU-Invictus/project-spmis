@@ -325,7 +325,7 @@ function runsHaveContent(runs: readonly RichTextRun[]): boolean {
 }
 
 function hasStructuralDescendant(element: HTMLElement): boolean {
-  return element.querySelector('p, div, ul, ol') !== null;
+  return element.querySelector('p, div, ul, ol, li') !== null;
 }
 
 /** Build the review contract document from editor nodes without parsing user text as markup. */
@@ -333,15 +333,21 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
   const blocks: ReviewBlock[] = [];
 
   const appendListBlock = (element: HTMLElement, inheritedFormat: InlineFormat) => {
-    const listTag = element.tagName.toLowerCase() === 'ol' ? 'ol' : 'ul';
+    const rawTag = element.tagName.toLowerCase();
+    const listTag = rawTag === 'ol' ? 'ol' : 'ul';
     const listType = listTag === 'ul' ? 'bullet_list' : 'ordered_list';
     let items: RichTextRun[][] = [];
 
+    const mergeIntoPreviousBulletList = rawTag === 'li';
     const flushItems = () => {
-      if (items.length > 0) {
+      if (items.length === 0) return;
+      const previousBlock = blocks[blocks.length - 1];
+      if (mergeIntoPreviousBulletList && previousBlock && previousBlock.type === 'bullet_list') {
+        previousBlock.items.push(...items);
+      } else {
         blocks.push({ type: listType, items });
-        items = [];
       }
+      items = [];
     };
 
     const collectFromListContainer = (container: HTMLElement, format: InlineFormat) => {
@@ -414,7 +420,11 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       flushInlineSegment();
     };
 
-    collectFromListContainer(element, inheritedFormat);
+    if (rawTag === 'li') {
+      collectListItem(element, inheritedFormat);
+    } else {
+      collectFromListContainer(element, inheritedFormat);
+    }
     flushItems();
   };
 
@@ -436,7 +446,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       const element = node as HTMLElement;
       const tag = element.tagName.toLowerCase();
       const nextFormat = resolveElementInlineFormat(element, inheritedFormat);
-      if (tag === 'ul' || tag === 'ol') {
+      if (tag === 'ul' || tag === 'ol' || tag === 'li') {
         flushInlineParagraph();
         appendListBlock(element, nextFormat);
       } else if (tag === 'p' || tag === 'div') {
@@ -462,6 +472,62 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
   return blocks.length > 0
     ? { blocks }
     : { blocks: [{ type: 'paragraph', content: [{ text: '' }] }] };
+}
+
+function placeCaretAtEnd(element: HTMLElement): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const selection = window.getSelection?.();
+  if (!selection) return;
+  const range = document.createRange();
+  range.selectNodeContents(element);
+  range.collapse(false);
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+/**
+ * Insert sanitized editor HTML at the current selection (or replace empty editor contents)
+ * so browsers do not unwrap single-item pasted lists (`<ul><li><p>...</p></li></ul>`).
+ */
+export function insertCleanHtmlIntoEditor(editor: HTMLElement, cleanHtml: string): void {
+  if (!cleanHtml) return;
+  const isEmpty =
+    !(editor.textContent ?? '').replace(/[\n\r\t\u200B-\u200D\uFEFF]/g, '').trim() &&
+    !editor.querySelector('ul, ol, li');
+  if (isEmpty) {
+    editor.innerHTML = cleanHtml;
+    placeCaretAtEnd(editor);
+    return;
+  }
+
+  const selection = typeof window !== 'undefined' ? window.getSelection?.() : null;
+  if (selection && selection.rangeCount > 0 && editor.contains(selection.anchorNode)) {
+    const range = selection.getRangeAt(0);
+    range.deleteContents();
+    const temp = document.createElement('div');
+    temp.innerHTML = cleanHtml;
+    const fragment = document.createDocumentFragment();
+    let lastNode: Node | null = null;
+    while (temp.firstChild) {
+      lastNode = fragment.appendChild(temp.firstChild);
+    }
+    range.insertNode(fragment);
+    if (lastNode) {
+      const nextRange = document.createRange();
+      nextRange.setStartAfter(lastNode);
+      nextRange.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(nextRange);
+    }
+    return;
+  }
+
+  const temp = document.createElement('div');
+  temp.innerHTML = cleanHtml;
+  while (temp.firstChild) {
+    editor.appendChild(temp.firstChild);
+  }
+  placeCaretAtEnd(editor);
 }
 
 /** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
