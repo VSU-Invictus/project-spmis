@@ -124,7 +124,7 @@ function ScrollToTop() {
   return null;
 }
 
-const AUTH_SIGNIN_PATHS = new Set(['/', '/signin', '/login']);
+const AUTH_SIGNIN_PATHS = new Set(['/', '/signin', '/login', '/signup']);
 
 export function RootLayout() {
   const { mockRole, setMockRole } = useSession();
