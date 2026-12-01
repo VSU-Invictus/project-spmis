@@ -352,6 +352,67 @@ describe('serializeEditorDomToDocument', () => {
   });
 });
 
+describe('nested bullets in ordered lists (#269)', () => {
+  it('keeps the two numbered rows through validation, rendering, reopening, and resaving', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = `<ol>
+      <li>First
+        <ul>
+          <li>Sub A</li>
+          <li><strong>Sub B</strong></li>
+        </ul>
+      </li>
+      <li>Second</li>
+    </ol>`;
+
+    const doc = serializeEditorDomToDocument(editor);
+    expect(doc.blocks).toEqual([{
+      type: 'ordered_list',
+      items: [[{ text: 'First\n• Sub A\n• ' }, { text: 'Sub B', bold: true }], [{ text: 'Second' }]],
+    }]);
+    expect(reviewSchema.safeParse({
+      student_id: '00000000-0000-4000-8000-000000000001', body_document: doc,
+    }).success).toBe(true);
+
+    editor.innerHTML = deserializeDocumentToEditorHtml(doc);
+    const { container } = render(createElement(ReviewDocumentView, { document: doc }));
+    const expected = [['ol', ['li', ['text', 'First'], ['br'], ['text', '• Sub A'], ['br'],
+      ['text', '• '], ['strong', ['text', 'Sub B']]], ['li', ['text', 'Second']]]];
+    expect(Array.from(container.querySelector('.review-body')!.childNodes, nodeSnapshot)).toEqual(expected);
+    expect(Array.from(editor.childNodes, nodeSnapshot)).toEqual(expected);
+    expect(serializeEditorDomToDocument(editor)).toEqual(doc);
+  });
+
+  it('keeps bullet-only middle rows and trailing prose with their owning row', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ol><li>First</li><li><ul><li>Middle</li></ul></li>' +
+      '<li><em>Before<ul><li><strong>Both</strong></li></ul>After</em> end</li></ol>';
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([{
+      type: 'ordered_list',
+      items: [
+        [{ text: 'First' }], [{ text: '\n• Middle' }],
+        [{ text: 'Before', italic: true }, { text: '\n• ' }, { text: 'Both', bold: true, italic: true },
+          { text: '\n' }, { text: 'After', italic: true }, { text: ' end' }],
+      ],
+    }]);
+  });
+
+  it('preserves leading sibling bullets and folds later siblings after pending prose in DOM order', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ol><ul><li>Leading</li></ul><li>First</li><p>Important <em>note</em></p>' +
+      '<ul><div><li><b>Between</b></li></div><p>Inside prose</p><li>Another</li></ul>' +
+      '<li>Second</li><ul><li>Trailing</li></ul></ol>';
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([
+      { type: 'bullet_list', items: [[{ text: 'Leading' }]] },
+      { type: 'ordered_list', items: [
+        [{ text: 'First\nImportant ' }, { text: 'note', italic: true }, { text: '\n• ' },
+          { text: 'Between', bold: true }, { text: '\nInside prose\n• Another' }],
+        [{ text: 'Second\n• Trailing' }],
+      ] },
+    ]);
+  });
+});
+
 describe('non-list children inside lists (#273)', () => {
   const studentId = '00000000-0000-4000-8000-000000000001';
 

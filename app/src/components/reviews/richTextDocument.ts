@@ -345,7 +345,7 @@ function hasStructuralDescendant(element: HTMLElement): boolean {
 export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument {
   const blocks: ReviewBlock[] = [];
 
-  const appendListBlock = (element: HTMLElement, inheritedFormat: InlineFormat) => {
+  const collectListBlocks = (element: HTMLElement, inheritedFormat: InlineFormat, output: ReviewBlock[]) => {
     const rawTag = element.tagName.toLowerCase();
     const listTag = rawTag === 'ol' ? 'ol' : 'ul';
     const listType = listTag === 'ul' ? 'bullet_list' : 'ordered_list';
@@ -357,11 +357,11 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     const mergeIntoPreviousBulletList = rawTag === 'li';
     const flushItems = () => {
       if (items.length === 0) return;
-      const previousBlock = blocks[blocks.length - 1];
+      const previousBlock = output[output.length - 1];
       if (mergeIntoPreviousBulletList && previousBlock && previousBlock.type === 'bullet_list') {
         previousBlock.items.push(...items);
       } else {
-        blocks.push({ type: listType, items });
+        output.push({ type: listType, items });
       }
       items = [];
     };
@@ -384,12 +384,11 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       finishParagraph();
       if (prose.length === 0) return;
       flushItems();
-      for (const content of prose) blocks.push({ type: 'paragraph', content });
+      for (const content of prose) output.push({ type: 'paragraph', content });
       prose = [];
     };
 
-    const appendItem = (runs: RichTextRun[]) => {
-      if (!runsHaveContent(runs)) return;
+    const continueWithProse = () => {
       finishParagraph();
 
       const previousItem = items[items.length - 1];
@@ -405,12 +404,42 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       } else {
         flushProse();
       }
+    };
 
+    const appendItem = (runs: RichTextRun[]) => {
+      if (!runsHaveContent(runs)) return;
+      continueWithProse();
       items.push(runs);
       canContinueItem = true;
     };
 
+    // Collect into a separate buffer so nested lists and #273 prose stay in DOM order
+    // without flushing the outer ordered list.
+    const foldBullets = (list: HTMLElement, format: InlineFormat, parent: RichTextRun[]) => {
+      const nested: ReviewBlock[] = [];
+      collectListBlocks(list, format, nested);
+      for (const block of nested) {
+        if (block.type === 'paragraph') {
+          if (parent.length) appendTextRun(parent, '\n', {});
+          for (const run of block.content) appendTextRun(parent, run.text, run);
+        } else {
+          block.items.forEach((row, index) => {
+            const marker = block.type === 'ordered_list' ? `${index + 1}. ` : '• ';
+            appendTextRun(parent, `\n${marker}`, {});
+            for (const run of row) appendTextRun(parent, run.text, run);
+          });
+        }
+      }
+      return nested.length > 0;
+    };
+
     const appendNestedList = (list: HTMLElement, tag: string, format: InlineFormat) => {
+      const previousItem = items[items.length - 1];
+      if (listTag === 'ol' && tag === 'ul' && canContinueItem && previousItem) {
+        continueWithProse();
+        foldBullets(list, format, previousItem);
+        return;
+      }
       flushProse();
       if (tag === listTag) {
         // Keep prose from borrowing a row across two separate DOM lists.
@@ -420,7 +449,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
         canContinueItem = false;
       } else {
         flushItems();
-        appendListBlock(list, format);
+        collectListBlocks(list, format, output);
       }
     };
 
@@ -468,40 +497,71 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
         return;
       }
 
-      let inlineSegment: Node[] = [];
-      const flushInlineSegment = () => {
-        if (inlineSegment.length === 0) return;
-        const runs = trimTrailingListItemNewlines(
-          serializeInlineNodes(filterBlockIndentation(inlineSegment), liFormat)
-        );
+      const foldsBullets = listTag === 'ol' && liElement.querySelector('ul') !== null;
+      let parentRuns: RichTextRun[] = [];
+      let inlineSegment: RichTextRun[] = [];
+      let followsBullets = false;
+      const endInlineLine = (format: InlineFormat) => {
+        const last = inlineSegment[inlineSegment.length - 1];
+        if (last && !last.text.endsWith('\n')) appendTextRun(inlineSegment, '\n', format);
+      };
+      const flushInlineSegment = (beforeBullets = false) => {
+        const runs = trimTrailingListItemNewlines(inlineSegment);
         inlineSegment = [];
-        appendItem(runs);
+        if (!runsHaveContent(runs)) return;
+        if (beforeBullets) {
+          const last = runs[runs.length - 1];
+          last.text = last.text.replace(/\r?\n[ \t]*$/u, '');
+        }
+        if (followsBullets) {
+          runs[0].text = runs[0].text.replace(/^[ \t]*\r?\n[ \t]*/u, '');
+          appendTextRun(parentRuns, '\n', {});
+        }
+        for (const run of runs) appendTextRun(parentRuns, run.text, run);
+        followsBullets = false;
       };
 
       const walkItemChildren = (nodes: readonly Node[], currentFormat: InlineFormat) => {
         for (const child of nodes) {
           if (child.nodeType !== Node.ELEMENT_NODE) {
-            inlineSegment.push(child);
+            const text = child.nodeValue ?? '';
+            if (!text.trim() && (!foldsBullets || /[\r\n]/u.test(text))) continue;
+            appendInlineNode(child, inlineSegment, currentFormat);
             continue;
           }
           const childEl = child as HTMLElement;
           const childTag = childEl.tagName.toLowerCase();
           if (IGNORED_NON_CONTENT_TAGS.has(childTag)) continue;
           const nextFormat = resolveElementInlineFormat(childEl, currentFormat);
-          if (childTag === 'ul' || childTag === 'ol') {
+          if (listTag === 'ol' && childTag === 'ul') {
+            flushInlineSegment(true);
+            if (foldBullets(childEl, nextFormat, parentRuns)) followsBullets = true;
+          } else if (childTag === 'ul' || childTag === 'ol') {
             flushInlineSegment();
+            appendItem(parentRuns);
+            parentRuns = [];
+            followsBullets = false;
             appendNestedList(childEl, childTag, nextFormat);
           } else if (childEl.querySelector('ul, ol')) {
-            flushInlineSegment();
+            const blockWrapper = childTag === 'p' || childTag === 'div';
+            if (!foldsBullets) {
+              flushInlineSegment();
+              appendItem(parentRuns);
+              parentRuns = [];
+            } else if (blockWrapper) {
+              endInlineLine(currentFormat);
+            }
             walkItemChildren(Array.from(childEl.childNodes), nextFormat);
+            if (foldsBullets && blockWrapper) endInlineLine(currentFormat);
           } else {
-            inlineSegment.push(child);
+            appendInlineNode(child, inlineSegment, currentFormat);
           }
         }
       };
 
       walkItemChildren(Array.from(liElement.childNodes), liFormat);
       flushInlineSegment();
+      appendItem(parentRuns);
     };
 
     if (rawTag === 'li') {
@@ -534,7 +594,7 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
       const nextFormat = resolveElementInlineFormat(element, inheritedFormat);
       if (tag === 'ul' || tag === 'ol' || tag === 'li') {
         flushInlineParagraph();
-        appendListBlock(element, nextFormat);
+        collectListBlocks(element, nextFormat, blocks);
       } else if (tag === 'p' || tag === 'div') {
         flushInlineParagraph();
         const children = Array.from(element.childNodes);
