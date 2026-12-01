@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ import {
   stripEditorDomColors,
 } from './richTextDocument';
 import type { ReviewDocument } from './ReviewDocumentView';
+import type { Review } from '../../hooks/useStudentReviews';
 
 afterEach(() => {
   cleanup();
@@ -353,6 +354,80 @@ describe('serializeEditorDomToDocument', () => {
 });
 
 describe('nested bullets in ordered lists (#269)', () => {
+  it('keeps six pasted rows through publish, display, reopen, deletion and resave', async () => {
+    const row = (level: number, content: string) =>
+      `<li dir="ltr" aria-level="${level}"><p role="presentation">${content}</p></li>`;
+    const bullets = (content: string) => `<ul>${row(2, content)}</ul>`;
+    const html = `<b id="docs-internal-guid-example" style="font-weight:normal">
+      <p>Before</p><ol>${row(1, 'A')}</ol>${bullets('<span style="font-weight:700">Alpha</span>')}
+      <ol start="2">${row(1, 'B')}${row(1, 'C')}</ol>${bullets('<em>Charlie</em>')}
+      <ol start="4">${row(1, 'D')}</ol>${bullets('Delta')}
+      <ol start="5">${row(1, 'E')}${row(1, 'F')}</ol>${bullets('Foxtrot')}<p>After</p></b>`;
+    const queryClient = new QueryClient();
+    const onSuccess = vi.fn<(_message: string, review: Review) => void>();
+    const form = (initialReview?: Review) => createElement(QueryClientProvider, { client: queryClient },
+      createElement(ReviewFormModal, {
+        isOpen: true, asPage: true, mode: initialReview ? 'edit' : 'create', initialReview,
+        studentId: '45b54332-e470-4c21-a839-7428c4f6bf42', onClose: () => undefined, onSuccess,
+      }));
+    const view = render(form());
+    const editor = screen.getByRole('textbox', { name: /review text/i });
+    fireEvent.paste(editor, { clipboardData: { getData: () => html } });
+    const expectedRows = ['A<br>• <strong>Alpha</strong>', 'B', 'C<br>• <em>Charlie</em>',
+      'D<br>• Delta', 'E', 'F<br>• Foxtrot'];
+    function expectRows(root: Element, rows: string[]) {
+      expect(Array.from(root.children, el => el.tagName)).toEqual(['P', 'OL', 'P']);
+      expect(root.firstElementChild?.textContent).toBe('Before');
+      expect(root.lastElementChild?.textContent).toBe('After');
+      const list = root.querySelector('ol')!;
+      expect(list.start).toBe(1);
+      expect(Array.from(list.querySelectorAll(':scope > li'), el => el.innerHTML)).toEqual(rows);
+    }
+    expectRows(editor, expectedRows);
+    const pasted = serializeEditorDomToDocument(editor);
+    fireEvent.click(screen.getByRole('button', { name: 'Publish review' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+    const published = onSuccess.mock.calls[0][1];
+    expect(published.body_document).toEqual(pasted);
+    view.rerender(createElement(ReviewDocumentView, { document: published.body_document }));
+    expectRows(view.container.querySelector('.review-body')!, expectedRows);
+    view.rerender(form(published));
+    const reopened = screen.getByRole('textbox', { name: /review text/i });
+    expectRows(reopened, expectedRows);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(2));
+    expect(onSuccess.mock.calls[1][1].body_document).toEqual(pasted);
+
+    const middle = reopened.querySelectorAll('li')[2];
+    const deletion = document.createRange();
+    deletion.setStartBefore(middle.querySelector('br')!);
+    deletion.setEnd(middle, middle.childNodes.length);
+    deletion.deleteContents();
+    fireEvent.input(reopened);
+    fireEvent.blur(reopened);
+    const afterDeletion = [...expectedRows];
+    afterDeletion[2] = 'C';
+    expectRows(reopened, afterDeletion);
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(3));
+    view.rerender(createElement(ReviewDocumentView, { document: onSuccess.mock.calls[2][1].body_document }));
+    expectRows(view.container.querySelector('.review-body')!, afterDeletion);
+  });
+
+  it('keeps ordinary numbered lists, independent bullets, explicit restarts and prose boundaries', () => {
+    const ordinary = '<ol><li aria-level="1">One</li><li aria-level="1">Two</li></ol>';
+    const nested = '<ul><li aria-level="2">Detail</li></ul>';
+    const restart = '<ol start="1"><li aria-level="1">New series</li></ol>';
+    const independent = '<ul><li aria-level="1">Independent</li></ul>';
+    const resumed = '<ol start="3"><li aria-level="1">Separate</li></ol>';
+    const clean = (html: string) => deserializeDocumentToEditorHtml(parseClipboardHtmlToDocument(html));
+    const folded = '<ol><li>One</li><li>Two<br>• Detail</li></ol>';
+    expect(clean(ordinary + nested + restart)).toBe(folded + '<ol><li>New series</li></ol>');
+    expect(clean(ordinary + independent + resumed)).toBe('<ol><li>One</li><li>Two</li></ol>' +
+      '<ul><li>Independent</li></ul><ol><li>Separate</li></ol>');
+    expect(clean(ordinary + nested + 'Note' + resumed)).toBe(folded + '<p>Note</p><ol><li>Separate</li></ol>');
+  });
+
   it('keeps the two numbered rows through validation, rendering, reopening, and resaving', () => {
     const editor = document.createElement('div');
     editor.innerHTML = `<ol>

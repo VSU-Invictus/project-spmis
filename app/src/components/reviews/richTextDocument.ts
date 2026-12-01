@@ -620,6 +620,67 @@ export function serializeEditorDomToDocument(root: HTMLElement): ReviewDocument 
     : { blocks: [{ type: 'paragraph', content: [{ text: '' }] }] };
 }
 
+// Docs can split a list into sibling containers at each indent change. Rebuild only
+// runs with explicit item levels and a matching resumed ordinal before these are lost.
+function groupPastedListContinuations(body: HTMLElement): void {
+  function itemLevel(list: Element): number | undefined {
+    const first = list.firstElementChild;
+    const level = first?.getAttribute('aria-level');
+    if (!level || !/^[1-9]\d*$/.test(level)) return;
+    for (const child of Array.from(list.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()) continue;
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      const item = child as Element;
+      if (!item.matches('li:not([value])') || item.getAttribute('aria-level') !== level) return;
+    }
+    return Number(level);
+  }
+
+  for (const outer of body.querySelectorAll<HTMLOListElement>('ol:not([reversed])')) {
+    if (!outer.parentNode) continue;
+    const level = itemLevel(outer);
+    if (level === undefined) continue;
+    let nextNumber = outer.start + outer.childElementCount;
+    let hasBullets = false;
+    const fragments: HTMLElement[] = [outer];
+    let sibling = outer.nextSibling;
+    while (sibling) {
+      const current = sibling;
+      sibling = current.nextSibling;
+      if (current.nodeType === Node.TEXT_NODE && !current.textContent?.trim()) continue;
+      if (current.nodeType !== Node.ELEMENT_NODE) break;
+      const fragment = current as HTMLElement;
+      if (fragment.matches('ul') && itemLevel(fragment) === level + 1) {
+        hasBullets = true;
+      } else if (hasBullets && fragment.matches('ol[start]:not([reversed])') &&
+        itemLevel(fragment) === level && fragment.getAttribute('start') === String(nextNumber)) {
+        nextNumber += fragment.childElementCount;
+        hasBullets = false;
+      } else {
+        break;
+      }
+      fragments.push(fragment);
+    }
+    if (fragments.length === 1) continue;
+
+    const group = body.ownerDocument.createElement('ol');
+    outer.before(group);
+    for (const fragment of fragments) {
+      if (fragment.matches('ul')) {
+        group.appendChild(fragment);
+      } else {
+        // A neutral wrapper keeps each fragment's formatting local while its
+        // rows participate in the group's existing #269/#273 serialization.
+        const rows = body.ownerDocument.createElement('div');
+        rows.style.cssText = fragment.style.cssText;
+        while (fragment.firstChild) rows.appendChild(fragment.firstChild);
+        group.appendChild(rows);
+        fragment.remove();
+      }
+    }
+  }
+}
+
 /**
  * Parse untrusted clipboard HTML in an inert DOMParser document (never via live element.innerHTML)
  * so inline event handlers like `<img src=x onerror=...>` or `<script>` cannot execute, and strip
@@ -636,6 +697,7 @@ export function parseClipboardHtmlToDocument(pastedHtml: string): ReviewDocument
   )) {
     ignored.remove();
   }
+  groupPastedListContinuations(body);
   return serializeEditorDomToDocument(body);
 }
 
