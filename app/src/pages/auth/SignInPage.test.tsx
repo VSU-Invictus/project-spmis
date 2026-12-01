@@ -125,7 +125,7 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     expect(window.sessionStorage.getItem('sb-test-auth-token')).toBeNull();
   });
 
-  it('sends password reset link to /signin and renders Set New Password form on PASSWORD_RECOVERY', async () => {
+  it('sends password reset link to /signin?mode=reset and renders Set New Password form on PASSWORD_RECOVERY', async () => {
     const user = userEvent.setup();
     renderSignIn('/signin');
 
@@ -135,7 +135,7 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     await waitFor(() => {
       expect(mockAuth.resetPasswordForEmail).toHaveBeenCalledWith(
         'faculty@vsu.edu.ph',
-        expect.objectContaining({ redirectTo: expect.stringMatching(/\/signin$/) }),
+        expect.objectContaining({ redirectTo: expect.stringMatching(/\/signin\?mode=reset$/) }),
       );
     });
 
@@ -238,5 +238,69 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
 
     renderSignIn('/signin?mode=reset');
     expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
+  });
+
+  it('preserves Set New Password mode across a simulated page refresh until the user enters the app', async () => {
+    const recoveryJwt = makeJwt({ sub: 'u1', amr: [{ method: 'recovery' }] });
+    const recoverySession = { access_token: recoveryJwt } as unknown as Session;
+
+    renderSignIn('/signin?mode=reset');
+
+    await act(async () => {
+      mockAuth.callback?.('PASSWORD_RECOVERY', recoverySession);
+    });
+    expect(screen.getByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
+
+    // Simulate a page refresh on /signin?mode=reset while the recovery session is still active.
+    cleanup();
+    mockAuth.getSession.mockResolvedValue({ data: { session: recoverySession } });
+    renderSignIn('/signin?mode=reset');
+
+    expect(await screen.findByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.queryByTestId('redirected-pending')).not.toBeInTheDocument();
+
+    // Also survives a refresh on /signin without ?mode=reset via sessionStorage persistence.
+    cleanup();
+    renderSignIn('/signin');
+
+    expect(await screen.findByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.queryByTestId('redirected-pending')).not.toBeInTheDocument();
+
+    // Once the user navigates into the app (clearing recovery mode), revisiting /signin redirects normally.
+    clearPasswordRecoveryPending();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
+    cleanup();
+    renderSignIn('/signin');
+
+    expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
+  });
+
+  it('clears persisted recovery mode when canceling Set New Password or when no session remains on refresh', async () => {
+    const user = userEvent.setup();
+    const recoverySession = { access_token: 'recovery-tok' } as unknown as Session;
+
+    renderSignIn('/signin?mode=reset');
+    await act(async () => {
+      mockAuth.callback?.('PASSWORD_RECOVERY', recoverySession);
+    });
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
+
+    await user.click(screen.getByRole('button', { name: 'Back to Sign In' }));
+    expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
+    expect(mockAuth.signOut).toHaveBeenCalledTimes(1);
+
+    // Simulate a stale sessionStorage recovery flag when the recovery session has already expired.
+    cleanup();
+    window.sessionStorage.setItem('spmis-password-recovery-pending', '1');
+    mockAuth.getSession.mockResolvedValue({ data: { session: null } });
+
+    renderSignIn('/signin');
+
+    expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
   });
 });

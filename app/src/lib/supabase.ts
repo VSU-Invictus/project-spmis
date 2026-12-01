@@ -89,12 +89,39 @@ export const authStorage = {
   },
 };
 
+const PASSWORD_RECOVERY_STORAGE_KEY = 'spmis-password-recovery-pending';
+
+function readStoredPasswordRecoveryPending(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(PASSWORD_RECOVERY_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeStoredPasswordRecoveryPending(pending: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (pending) {
+      window.sessionStorage.setItem(PASSWORD_RECOVERY_STORAGE_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(PASSWORD_RECOVERY_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+}
+
 const initialUrlHasRecovery =
   typeof window !== 'undefined' &&
   (window.location.hash.includes('type=recovery') ||
     new URLSearchParams(window.location.search).get('type') === 'recovery');
 
-let passwordRecoveryPending = initialUrlHasRecovery;
+let passwordRecoveryPending = initialUrlHasRecovery || readStoredPasswordRecoveryPending();
+if (initialUrlHasRecovery) {
+  writeStoredPasswordRecoveryPending(true);
+}
 
 function hasRecoveryAmrClaim(accessToken?: string | null): boolean {
   if (!accessToken) return false;
@@ -117,17 +144,19 @@ export function isPasswordRecoverySession(
   accessToken?: string | null,
   options?: { allowAmrCheck?: boolean },
 ): boolean {
-  if (passwordRecoveryPending) return true;
+  if (passwordRecoveryPending || readStoredPasswordRecoveryPending()) return true;
   if (!options?.allowAmrCheck) return false;
   return hasRecoveryAmrClaim(accessToken);
 }
 
 export function markPasswordRecoveryPending(): void {
   passwordRecoveryPending = true;
+  writeStoredPasswordRecoveryPending(true);
 }
 
 export function clearPasswordRecoveryPending(): void {
   passwordRecoveryPending = false;
+  writeStoredPasswordRecoveryPending(false);
 }
 
 export const supabase =
@@ -140,9 +169,9 @@ export const supabase =
 if (supabase) {
   supabase.auth.onAuthStateChange((event) => {
     if (event === 'PASSWORD_RECOVERY') {
-      passwordRecoveryPending = true;
+      markPasswordRecoveryPending();
     } else if (event === 'SIGNED_OUT') {
-      passwordRecoveryPending = false;
+      clearPasswordRecoveryPending();
       setAuthPersistence(true);
     }
   });

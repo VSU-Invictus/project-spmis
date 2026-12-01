@@ -83,11 +83,26 @@ describe('isPasswordRecoverySession', () => {
     const recoveryJwt = makeJwt({ sub: 'user-1', amr: [{ method: 'recovery' }] });
 
     markPasswordRecoveryPending();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
     expect(isPasswordRecoverySession()).toBe(true);
     expect(isPasswordRecoverySession(recoveryJwt)).toBe(true);
 
     clearPasswordRecoveryPending();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
     expect(isPasswordRecoverySession()).toBe(false);
     expect(isPasswordRecoverySession(recoveryJwt)).toBe(false);
+  });
+
+  it('restores pending password recovery mode from sessionStorage across a simulated page refresh', () => {
+    clearPasswordRecoveryPending();
+    expect(isPasswordRecoverySession()).toBe(false);
+
+    // Simulate a fresh page load where only sessionStorage retains the pending flag.
+    window.sessionStorage.setItem('spmis-password-recovery-pending', '1');
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    clearPasswordRecoveryPending();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
+    expect(isPasswordRecoverySession()).toBe(false);
   });
 });

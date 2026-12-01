@@ -170,6 +170,7 @@ describe('route protection guards', () => {
   it('clears pending password recovery mode once the user navigates into the app', async () => {
     markPasswordRecoveryPending();
     expect(isPasswordRecoverySession()).toBe(true);
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
 
     const activeFacultySession: SessionContextValue = {
       ...unauthenticatedSession,
@@ -196,5 +197,6 @@ describe('route protection guards', () => {
 
     expect(await screen.findByText('Faculty dashboard')).toBeInTheDocument();
     expect(isPasswordRecoverySession()).toBe(false);
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
   });
 });
