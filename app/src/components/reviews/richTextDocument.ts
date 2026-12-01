@@ -673,24 +673,48 @@ export function insertCleanHtmlIntoEditor(editor: HTMLElement, cleanHtml: string
   placeCaretAtEnd(editor);
 }
 
-/** Strip pasted inline foreground/background colors so editor text always uses readable theme colors. */
-export function stripEditorDomColors(root: HTMLElement): void {
+const INLINE_COLOR_PROPERTIES = [
+  'color',
+  '-webkit-text-fill-color',
+  'background-color',
+  'background',
+] as const;
+
+/**
+ * Strip pasted inline foreground/background colors so editor text always uses readable theme colors.
+ * Only mutates elements that actually carry foreign color attributes or inline color properties so
+ * unaffected DOM nodes and the browser's undo stack are not disturbed.
+ */
+export function stripEditorDomColors(root: HTMLElement): boolean {
+  let mutated = false;
   for (const nonContentTag of Array.from(root.querySelectorAll('style, script, noscript, template'))) {
     nonContentTag.remove();
+    mutated = true;
   }
   for (const element of Array.from(root.querySelectorAll<HTMLElement>('[style], [color], [bgcolor]'))) {
-    element.removeAttribute('color');
-    element.removeAttribute('bgcolor');
+    if (element.hasAttribute('color')) {
+      element.removeAttribute('color');
+      mutated = true;
+    }
+    if (element.hasAttribute('bgcolor')) {
+      element.removeAttribute('bgcolor');
+      mutated = true;
+    }
     if (element.style) {
-      element.style.removeProperty('color');
-      element.style.removeProperty('-webkit-text-fill-color');
-      element.style.removeProperty('background-color');
-      element.style.removeProperty('background');
-      if (!element.getAttribute('style')?.trim()) {
+      let removedStyleProperty = false;
+      for (const prop of INLINE_COLOR_PROPERTIES) {
+        if (element.style.getPropertyValue(prop)) {
+          element.style.removeProperty(prop);
+          removedStyleProperty = true;
+          mutated = true;
+        }
+      }
+      if (removedStyleProperty && !element.getAttribute('style')?.trim()) {
         element.removeAttribute('style');
       }
     }
   }
+  return mutated;
 }
 
 /** Remove empty list rows when the editor loses focus, but keep empty paragraphs editable. */
