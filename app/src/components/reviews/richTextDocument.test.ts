@@ -196,8 +196,9 @@ describe('serializeEditorDomToDocument', () => {
     });
     observer.observe(editor, { attributes: true, childList: true, subtree: true });
     expect(stripEditorDomColors(editor)).toBe(false);
+    const records = observer.takeRecords();
     observer.disconnect();
-    expect(mutationCount).toBe(0);
+    expect(mutationCount + records.length).toBe(0);
 
     expect(serializeEditorDomToDocument(editor).blocks).toEqual([
       {
@@ -232,17 +233,21 @@ describe('serializeEditorDomToDocument', () => {
 
     const editor = screen.getByRole('textbox', { name: /Review text/i });
 
-    // 1. Normal typing input must not strip or mutate DOM attributes inside the editor (preserving Ctrl+Z undo history).
-    editor.innerHTML = '<p><span style="font-weight: 700;">Typed bold text</span></p>';
+    // 1. Normal typing input must not strip inline colors or mutate DOM attributes inside the editor (preserving Ctrl+Z undo history).
+    editor.innerHTML = '<p><span style="color: rgb(255, 0, 0); font-weight: 700;">Typed bold text</span></p>';
     let typingMutations = 0;
+    const isContentMutation = (r: MutationRecord) => r.target !== editor || r.attributeName !== 'data-empty';
     const observer = new MutationObserver((records) => {
-      typingMutations += records.filter((r) => r.target !== editor || r.attributeName !== 'data-empty').length;
+      typingMutations += records.filter(isContentMutation).length;
     });
     observer.observe(editor, { attributes: true, childList: true, subtree: true });
     fireEvent.input(editor, { inputType: 'insertText' });
+    const records = observer.takeRecords();
     observer.disconnect();
+    typingMutations += records.filter(isContentMutation).length;
 
     expect(typingMutations).toBe(0);
+    expect(editor.querySelector('span')!.style.color).toBe('rgb(255, 0, 0)');
     expect(screen.getByTestId('review-word-counter')).toHaveTextContent('3 / 500 words');
 
     // 2. Paste event followed by input strips inline colors while preserving list and bold/italic formatting.
