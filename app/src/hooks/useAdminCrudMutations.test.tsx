@@ -230,6 +230,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
     const targetId = '98a12d0b-73c2-4e02-b7c9-aebc20e823de';
     let version = 'before';
     let deleted = false;
+    const requests: string[] = [];
 
     const invalidatedKeys = [
       queryKeys.departments(),
@@ -247,6 +248,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
         expect(url.searchParams.get('limit')).toBe('1');
+        requests.push(`GET id=${url.searchParams.get('id')} limit=${url.searchParams.get('limit')}`);
         return HttpResponse.json(
           deleted
             ? []
@@ -265,6 +267,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
       http.delete('*/rest/v1/departments', ({ request }) => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
+        requests.push(`DELETE id=${url.searchParams.get('id')}`);
         deleted = true;
         version = 'after';
         return new HttpResponse(null, { status: 204 });
@@ -276,6 +279,11 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
       await result.current.mutateAsync(targetId);
     });
 
+    expect(requests).toEqual([
+      `GET id=eq.${targetId} limit=1`,
+      `DELETE id=eq.${targetId}`,
+      `GET id=eq.${targetId} limit=1`,
+    ]);
     invalidatedKeys.forEach((key) => {
       expect(client.getQueryData(key)).toBe('after');
     });
@@ -320,6 +328,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
     const targetId = '9625620d-2d60-4bb2-ad06-d041e6023158';
     let version = 'before';
     let deleted = false;
+    const requests: string[] = [];
 
     const invalidatedKeys = [
       queryKeys.programs(),
@@ -335,6 +344,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
         expect(url.searchParams.get('limit')).toBe('1');
+        requests.push(`GET id=${url.searchParams.get('id')} limit=${url.searchParams.get('limit')}`);
         return HttpResponse.json(
           deleted
             ? []
@@ -353,6 +363,7 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
       http.delete('*/rest/v1/programs', ({ request }) => {
         const url = new URL(request.url);
         expect(url.searchParams.get('id')).toBe(`eq.${targetId}`);
+        requests.push(`DELETE id=${url.searchParams.get('id')}`);
         deleted = true;
         version = 'after';
         return new HttpResponse(null, { status: 204 });
@@ -364,6 +375,11 @@ describe('Admin CRUD mutation hooks (v1.1.0)', () => {
       await result.current.mutateAsync(targetId);
     });
 
+    expect(requests).toEqual([
+      `GET id=eq.${targetId} limit=1`,
+      `DELETE id=eq.${targetId}`,
+      `GET id=eq.${targetId} limit=1`,
+    ]);
     invalidatedKeys.forEach((key) => {
       expect(client.getQueryData(key)).toBe('after');
     });
