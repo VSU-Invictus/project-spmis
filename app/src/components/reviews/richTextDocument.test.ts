@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractPlainText } from '../../lib/rules/review';
+import { reviewSchema } from '../../lib/validation/review';
 import { ReviewDocumentView } from './ReviewDocumentView';
 import { ReviewFormModal } from './ReviewFormModal';
 import {
@@ -348,5 +349,147 @@ describe('serializeEditorDomToDocument', () => {
 
     expect(editor.innerHTML).toBe('<ul><li>Single pasted bullet</li></ul>');
     expect(screen.getByTestId('review-word-counter')).toHaveTextContent('3 / 500 words');
+  });
+});
+
+describe('non-list children inside lists (#273)', () => {
+  const studentId = '00000000-0000-4000-8000-000000000001';
+
+  it('preserves direct text before, between, and after list items', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ul>Before<li>First bullet</li>\n  Pasted text\n  <li>Second bullet</li>After</ul>';
+
+    expect(Array.from(editor.firstElementChild!.childNodes, nodeSnapshot)).toEqual([
+      ['text', 'Before'], ['li', ['text', 'First bullet']], ['text', '\n  Pasted text\n  '],
+      ['li', ['text', 'Second bullet']], ['text', 'After'],
+    ]);
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([
+      { type: 'paragraph', content: [{ text: 'Before' }] },
+      { type: 'bullet_list', items: [[{ text: 'First bullet' }]] },
+      { type: 'paragraph', content: [{ text: 'Pasted text' }] },
+      { type: 'bullet_list', items: [[{ text: 'Second bullet' }]] },
+      { type: 'paragraph', content: [{ text: 'After' }] },
+    ]);
+  });
+
+  it('keeps an ordered-list note as a continuation of the preceding item through reopen and rendering', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ol><li>First item</li><p>Important <em>note</em></p><li>Second item</li></ol>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      {
+        type: 'ordered_list',
+        items: [[{ text: 'First item\nImportant ' }, { text: 'note', italic: true }], [{ text: 'Second item' }]],
+      },
+    ]);
+    expect(extractPlainText(documentValue)).toBe('First item\nImportant note Second item');
+    expect(reviewSchema.safeParse({ student_id: studentId, body_document: documentValue }).success).toBe(true);
+
+    const reopened = document.createElement('div');
+    reopened.innerHTML = deserializeDocumentToEditorHtml(documentValue);
+    const expected = [
+      ['ol', ['li', ['text', 'First item'], ['br'], ['text', 'Important '], ['em', ['text', 'note']]],
+        ['li', ['text', 'Second item']]],
+    ];
+    expect(Array.from(reopened.childNodes, nodeSnapshot)).toEqual(expected);
+    expect(serializeEditorDomToDocument(reopened)).toEqual(documentValue);
+    const { container } = render(createElement(ReviewDocumentView, { document: documentValue }));
+    expect(Array.from(container.querySelector('.review-body')!.childNodes, nodeSnapshot)).toEqual(expected);
+  });
+
+  it('preserves bold inline prose and escapes literal text outside li elements', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ul><li>First item</li><strong>- &lt;details&gt; &amp; A*</strong><li>Second item</li></ul>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      { type: 'bullet_list', items: [[{ text: 'First item' }]] },
+      { type: 'paragraph', content: [{ text: '- <details> & A*', bold: true }] },
+      { type: 'bullet_list', items: [[{ text: 'Second item' }]] },
+    ]);
+    expect(extractPlainText(documentValue)).toBe('First item - <details> & A* Second item');
+    editor.innerHTML = deserializeDocumentToEditorHtml(documentValue);
+    expect(editor.querySelector('details')).toBeNull();
+    expect(editor.querySelector('p > strong')?.textContent).toBe('- <details> & A*');
+    expect(serializeEditorDomToDocument(editor)).toEqual(documentValue);
+  });
+
+  it('keeps wrapped list items through blur cleanup', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ul><div><li>Wrapped first</li><li>Wrapped second</li></div></ul>';
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      { type: 'bullet_list', items: [[{ text: 'Wrapped first' }], [{ text: 'Wrapped second' }]] },
+    ]);
+    expect(removeEmptyListItemsFromEditorDom(editor)).toBe(false);
+    expect(serializeEditorDomToDocument(editor)).toEqual(documentValue);
+  });
+
+  it('keeps standard ordered and bullet lists grouped across indentation and placeholders', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ol>\n <li>First</li> \u200B <li>Second</li>\n</ol><ul><li>One</li>\n<li>Two</li></ul>';
+
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([
+      { type: 'ordered_list', items: [[{ text: 'First' }], [{ text: 'Second' }]] },
+      { type: 'bullet_list', items: [[{ text: 'One' }], [{ text: 'Two' }]] },
+    ]);
+  });
+
+  it('walks mixed wrappers once and preserves prose, nested lists, and formatting in order', () => {
+    const editor = document.createElement('div');
+    const list = document.createElement('ul');
+    const wrapper = document.createElement('b');
+    wrapper.innerHTML = '<span>Before </span><font><em>nested</em></font><ol><li>Nested item</li></ol>' +
+      '<div style="font-weight: normal">After<br>next line</div>';
+    const firstItem = document.createElement('li');
+    firstItem.textContent = 'First';
+    const lastItem = document.createElement('li');
+    lastItem.textContent = 'Last';
+    list.append(firstItem, wrapper, lastItem);
+    editor.append(list);
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toEqual([
+      { type: 'bullet_list', items: [[{ text: 'First' }]] },
+      { type: 'paragraph', content: [{ text: 'Before ', bold: true }, { text: 'nested', bold: true, italic: true }] },
+      { type: 'ordered_list', items: [[{ text: 'Nested item', bold: true }]] },
+      { type: 'paragraph', content: [{ text: 'After\nnext line' }] },
+      { type: 'bullet_list', items: [[{ text: 'Last' }]] },
+    ]);
+    expect(extractPlainText(documentValue)).toBe('First Before nested Nested item After\nnext line Last');
+  });
+
+  it('removes empty rows and lists while preserving text-only lists and prose beside a placeholder row', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = '<ul> \u200B <li><br></li></ul><ol></ol><ul>Only text<strong> bold</strong></ul>' +
+      '<ol><li><br></li><div>Only note</div></ol>';
+
+    expect(removeEmptyListItemsFromEditorDom(editor)).toBe(true);
+    expect(Array.from(editor.children, (list) => list.textContent)).toEqual(['Only text bold', 'Only note']);
+    expect(editor.querySelector('li')).toBeNull();
+    expect(serializeEditorDomToDocument(editor).blocks).toEqual([
+      { type: 'paragraph', content: [{ text: 'Only text' }, { text: ' bold', bold: true }] },
+      { type: 'paragraph', content: [{ text: 'Only note' }] },
+    ]);
+  });
+
+  it('preserves all recovered text when the resulting document exceeds the block limit', () => {
+    const editor = document.createElement('div');
+    editor.innerHTML = `<ul>${'<li>Item</li><p>Note</p>'.repeat(50)}<li>Last</li></ul>`;
+
+    const documentValue = serializeEditorDomToDocument(editor);
+
+    expect(documentValue.blocks).toHaveLength(101);
+    expect(extractPlainText(documentValue)).toBe(`${'Item Note '.repeat(50)}Last`);
+    const result = reviewSchema.safeParse({ student_id: studentId, body_document: documentValue });
+    expect(result.error?.issues).toEqual([
+      expect.objectContaining({ code: 'too_big', path: ['body_document', 'blocks'] }),
+    ]);
   });
 });
