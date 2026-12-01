@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 <!-- Active development updates -->
 
 ### Added 
+- **Vercel deployment configuration (#226):** Added SPA rewrites and security headers, including CSP for the hosted Supabase project, Google Fonts and embedded Redoc. Live routing and CSP verification remain pending deployment.
 - **M4 PR #243 review fixes & hardening (#246–#274):**
   - **Chat privacy & concurrency (#246 / #253, #260 / #264):** Tagged outgoing `ChatContext` requests with `userId` and a monotonic generation counter (reset before paint in `useLayoutEffect`), discarding stale in-flight replies/errors after user switches or sign-out and allowing new users to send immediately while stale requests settle.
   - **Session cache isolation & silent token refresh (#247 / #254):** Cleared the React Query cache on `signOut()`, `setMockRole()`, and authenticated `user.id` changes; refreshed profiles silently in the background on `TOKEN_REFRESHED` and same-user `SIGNED_IN` so open forms never unmount mid-session, while always clearing `loading` on the latest resolution.

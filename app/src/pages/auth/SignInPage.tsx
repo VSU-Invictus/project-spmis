@@ -43,25 +43,39 @@ export default function SignInPage() {
   useEffect(() => {
     if (!supabase) { setHasSession(false); return; }
     let active = true;
+    let sawAuthEvent = false;
     const requestedResetMode = searchParams.get('mode') === 'reset';
     void supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
+      if (!active || sawAuthEvent) return;
       const activeSession = data.session;
+      const urlHasRecoveryCallback =
+        typeof window !== 'undefined' &&
+        (window.location.hash.includes('type=recovery') ||
+          new URLSearchParams(window.location.search).get('type') === 'recovery' ||
+          new URLSearchParams(window.location.search).has('code'));
+      if (!activeSession && !urlHasRecoveryCallback) {
+        clearPasswordRecoveryPending();
+        setIsRecoveryMode(false);
+        if (requestedResetMode) {
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('mode');
+          setSearchParams(nextParams, { replace: true });
+          setError('Password reset requires a valid recovery link from your email. Enter your email and click "Forgot password?" to request one.');
+        }
+        setHasSession(false);
+        return;
+      }
       const recovery = isPasswordRecoverySession(activeSession?.access_token, {
         allowAmrCheck: requestedResetMode,
       });
       if (recovery) {
         setIsRecoveryMode(true);
-      } else if (requestedResetMode && !activeSession) {
-        const nextParams = new URLSearchParams(searchParams);
-        nextParams.delete('mode');
-        setSearchParams(nextParams, { replace: true });
-        setError('Password reset requires a valid recovery link from your email. Enter your email and click "Forgot password?" to request one.');
       }
       setHasSession(Boolean(activeSession));
     });
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (!active) return;
+      sawAuthEvent = true;
       if (event === 'SIGNED_OUT') {
         clearPasswordRecoveryPending();
         setAuthPersistence(true);
@@ -160,7 +174,7 @@ export default function SignInPage() {
     setError(''); setNotice(''); setBusy(true);
     try {
       setAuthPersistence(true);
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/signin` });
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/signin?mode=reset` });
       if (resetError) setError(resetError.message);
       else setNotice(`If an account exists for ${email.trim()}, a password reset link has been sent to that email inbox. Open the link from your email to set a new password.`);
     } catch { setError('Unable to send a reset link. Please try again.'); }
