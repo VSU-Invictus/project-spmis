@@ -71,7 +71,7 @@ Three roles are supported:
 | Styling | Tailwind CSS + shadcn/ui |
 | Backend | Supabase — PostgreSQL with Row Level Security, Auth; `pgvector` extension enabled for review-embedding retrieval |
 | Backend logic | Supabase Edge Functions (Deno) — every operation needing a secret, a privileged write, or multi-step orchestration |
-| Auth | Supabase Auth — Google OAuth only (any Google account; admin verification gates feature access) |
+| Auth | Supabase Auth — Google OAuth (primary self-registration), email/password sign-in, password recovery (`/signin?mode=reset`), and Admin faculty invitations (`inviteFaculty`); admin verification gates feature access |
 | AI (generation + embeddings) | Google Gemini API, called **only** from Edge Functions — see [§9 AI De-identification & Retrieval Design](#9-design-details) and [Assumption 16](#12-assumptions--decisions-log) |
 | API contract | OpenAPI 3.1 — `contract/openapi.yaml`, hand-authored, the single source of truth for every endpoint the frontend may call |
 | API documentation | Redoc — in-app `/docs` route (auth-gated outside development) plus a static bundle published by CI (`@redocly/cli`) |
@@ -197,12 +197,12 @@ The app runs at `http://localhost:5173`.
 ## 5. Project Structure
 ```
 contract/
-  openapi.yaml                   # THE contract — single source of truth for every callable endpoint (v1.0.0 frozen)
+  openapi.yaml                   # THE contract — single source of truth for every callable endpoint (v2.0.0, 33 ops)
   redocly.yaml                   # lint ruleset + Redoc theme config
   .redocly.lint-ignore.yaml      # intentional internal entity schema ignores
   check-generated.mjs            # CI script verifying generated/schema.d.ts freshness
-  README.md                      # contract freeze policy, commands, and Prism / collection usage
-  collection/                    # runnable Postman / Bruno collection & environment for all 27 operations
+  README.md                      # contract versioning policy, commands, and Prism / collection usage
+  collection/                    # runnable Postman / Bruno collections & environments (Prism + local Supabase demos)
   generated/
     schema.d.ts                  # openapi-typescript output (committed, CI-verified fresh, never hand-edited)
 app/
@@ -238,17 +238,19 @@ supabase/
   migrations/                    # versioned SQL migration files (tables, constraints, triggers, RPCs, RLS)
   functions/                     # Edge Functions — each one an operation in contract/openapi.yaml
     reviews/                     # create/edit/hide/delete: de-identification + embedding lifecycle
-    chat/                        # AI chatbot; the only holder of GEMINI_API_KEY
+    chat/                        # AI chatbot; the only holder of GEMINI_API_KEY + persistent rate limiter
     approvals/                   # bulk approve/reject across the four queue types
-  tests/                         # pgTAP SQL database & RLS test suite
+    faculty-onboarding/          # verified-Google onboarding department lookup & pending profile creation (v2.0.0)
+    faculty-invitations/         # active-admin faculty invitations via Auth API with concurrency leases (v2.0.0)
+  tests/                         # pgTAP SQL database & RLS test suites + local integration checks
   seed.sql                       # local/dev synthetic seed data
 mockup/                          # Milestone 1 static HTML/CSS Design System & interactive prototype
 docs/
   contract-decisions.md          # OpenAPI architectural trade-offs and scope decisions
-  api/                           # QA Prism endpoint test logs and E2E test-case specifications
+  api/                           # QA Prism endpoint test logs, manual #213 E2E results, and E2E test specs
   change log/                    # project changelog tracking (CHANGELOG.md)
 .github/
-  workflows/ci.yml               # automated CI merge-gate pipeline (contract + app jobs)
+  workflows/ci.yml               # automated CI merge-gate pipeline (edge-functions, database, contract, app jobs)
   ISSUE_TEMPLATE/                # task, bug report, and QA test-case issue templates
   PULL_REQUEST_TEMPLATE.md       # pull request checklist and reviewer guidelines
 ```
@@ -520,6 +522,8 @@ There is no application server of our own, and the SPA is the least trusted comp
 | `setReviewStatus` | `POST /functions/v1/reviews/{id}/status` | Hide/unhide/delete: adds or removes the `ReviewEmbedding` atomically with the status change, so a hidden review is never briefly retrievable |
 | `askChatbot` | `POST /functions/v1/chat` | Sole holder of `GEMINI_API_KEY`; runs retrieval over `deidentifiedText`, calls Gemini, and performs the reverse substitution server-side |
 | `decideApplications` | `POST /functions/v1/approvals` | Bulk approve/reject across a selection, with each decision's audit entry and submitter notification written together |
+| `listFacultyOnboardingDepartments` / `completeFacultyOnboarding` | `GET` / `POST /functions/v1/faculty-onboarding` | Exposes approved department choices to verified Google users without a profile yet and atomically creates a `pending` faculty profile + approval queue item |
+| `inviteFaculty` | `POST /functions/v1/faculty-invitations` | Active-admin-only faculty invitation via `auth.admin.inviteUserByEmail` with concurrency-safe email reservation leases and atomic pending-profile provisioning |
 
 `Review.body_text` is not writable through PostgREST by any role — RLS denies it, so the de-identification step cannot be bypassed by calling the table endpoint directly. This is the one place where "the contract says so" is not sufficient and the database enforces it independently.
 
@@ -626,7 +630,7 @@ Review attachments skip the Edge Function de-identification entirely. They are e
 - Automated content moderation or profanity filtering (deferred — see §9).
 
 ## 12. Assumptions & Decisions Log
-1. Faculty accounts are self-registered via Google Sign-In (any Google account); admin verification is required before any feature access; no password-based login for faculty.
+1. Faculty accounts primarily self-register via Google Sign-In (any Google account, completing onboarding via `faculty-onboarding` into a `pending` profile requiring admin verification before feature access). Under contract `v2.0.0` (`#213`/`#248`), Supabase Auth email/password sign-in, password recovery (`/signin?mode=reset`), and Admin-initiated faculty invitations (`inviteFaculty`, which provisions a `pending` faculty profile and approval queue item via Supabase Auth) are also supported; admin verification remains the access gate for all faculty accounts.
 2. System Administrator accounts are assumed provisioned directly (seed/manual/promotion), not via the self-registration flow — flagged for confirmation.
 3. Student rosterization: admin-direct-add (immediate) or faculty-applied (pending, requires off-system physical verification, no verification-method field stored); no external database feeds the roster.
 4. Program and Department are both independent, admin-managed lists with an apply→approve workflow; Program is entirely independent of Department (no FK).
