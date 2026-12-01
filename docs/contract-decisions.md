@@ -11,6 +11,12 @@ creation/removal, student removal and a separate directory read are outside this
 PR. Their broader project requirements remain in the project README; removing
 them from this PR does not change those requirements.
 
+## Taxonomy delete verification reads
+
+`listDepartments` and `listPrograms` accept an optional `id=eq.<uuid>` filter.
+This supports the Admin delete hooks' pre- and post-delete existence checks and
+keeps those reads within the curated contract when running against Prism.
+
 ## Requirements confirmed by the README
 
 ### Review mutations use Edge Functions

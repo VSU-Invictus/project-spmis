@@ -1950,6 +1950,8 @@ export interface operations {
     listDepartments: {
         parameters: {
             query?: {
+                /** @description PostgREST filter, for example `eq.<uuid>`. */
+                id?: components["parameters"]["IdFilter"];
                 /** @description Native case-insensitive substring filter, e.g. ilike.*computer*. */
                 name?: components["parameters"]["NameFilter"];
                 status?: components["parameters"]["ManagedStatusFilter"];
@@ -2086,6 +2088,8 @@ export interface operations {
     listPrograms: {
         parameters: {
             query?: {
+                /** @description PostgREST filter, for example `eq.<uuid>`. */
+                id?: components["parameters"]["IdFilter"];
                 /** @description Native case-insensitive substring filter, e.g. ilike.*computer*. */
                 name?: components["parameters"]["NameFilter"];
                 status?: components["parameters"]["ManagedStatusFilter"];
