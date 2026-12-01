@@ -679,6 +679,7 @@ paths:
       summary: List departments
       parameters:
         - $ref: '#/components/parameters/CountPreference'
+        - $ref: '#/components/parameters/IdFilter'
         - $ref: '#/components/parameters/NameFilter'
         - $ref: '#/components/parameters/ManagedStatusFilter'
         - $ref: '#/components/parameters/Limit'
@@ -827,6 +828,7 @@ paths:
       summary: List programs
       parameters:
         - $ref: '#/components/parameters/CountPreference'
+        - $ref: '#/components/parameters/IdFilter'
         - $ref: '#/components/parameters/NameFilter'
         - $ref: '#/components/parameters/ManagedStatusFilter'
         - $ref: '#/components/parameters/Limit'

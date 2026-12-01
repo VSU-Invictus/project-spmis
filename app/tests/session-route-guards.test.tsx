@@ -2,13 +2,15 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import {
   SessionContext,
   type SessionContextValue,
 } from '../src/context/SessionContext';
 
 import {
+  clearPasswordRecoveryPending,
   isPasswordRecoverySession,
   markPasswordRecoveryPending,
 } from '../src/lib/supabase';
@@ -37,6 +39,7 @@ beforeAll(async () => {
 
 afterEach(() => {
   cleanup();
+  clearPasswordRecoveryPending();
 });
 
 const facultyProfile = {
@@ -198,5 +201,105 @@ describe('route protection guards', () => {
     expect(await screen.findByText('Faculty dashboard')).toBeInTheDocument();
     expect(isPasswordRecoverySession()).toBe(false);
     expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
+  });
+
+  it('preserves pending password recovery mode on /signup and trailing-slash /signup/', async () => {
+    markPasswordRecoveryPending();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    render(
+      <SessionContext.Provider value={unauthenticatedSession}>
+        <MemoryRouter initialEntries={['/signup']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/signup" element={<p>Sign up page</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByText('Sign up page')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    cleanup();
+
+    render(
+      <SessionContext.Provider value={unauthenticatedSession}>
+        <MemoryRouter initialEntries={['/signup/']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route path="/signup/*" element={<p>Sign up trailing slash</p>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByText('Sign up trailing slash')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(true);
+  });
+
+  it('preserves pending recovery mode when navigating /signin -> /signup -> /signin and clears it upon entering /faculty/dashboard', async () => {
+    const user = userEvent.setup();
+    markPasswordRecoveryPending();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    const activeFacultySession: SessionContextValue = {
+      ...unauthenticatedSession,
+      profile: facultyProfile,
+      role: 'faculty',
+      status: 'active',
+      mockRole: 'active',
+    };
+
+    render(
+      <SessionContext.Provider value={activeFacultySession}>
+        <MemoryRouter initialEntries={['/signin']}>
+          <Routes>
+            <Route element={<RootLayout />}>
+              <Route
+                path="/signin"
+                element={
+                  <div>
+                    <p>Sign in screen</p>
+                    <Link to="/signup">New here? Sign Up</Link>
+                    <Link to="/faculty/dashboard">Enter app</Link>
+                  </div>
+                }
+              />
+              <Route
+                path="/signup"
+                element={
+                  <div>
+                    <p>Sign up screen</p>
+                    <Link to="/signin">Back to Sign In</Link>
+                  </div>
+                }
+              />
+              <Route
+                path="/faculty/dashboard"
+                element={<p>Faculty dashboard</p>}
+              />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </SessionContext.Provider>,
+    );
+
+    expect(await screen.findByText('Sign in screen')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: 'New here? Sign Up' }));
+    expect(await screen.findByText('Sign up screen')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: 'Back to Sign In' }));
+    expect(await screen.findByText('Sign in screen')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: 'Enter app' }));
+    expect(await screen.findByText('Faculty dashboard')).toBeInTheDocument();
+    expect(isPasswordRecoverySession()).toBe(false);
   });
 });

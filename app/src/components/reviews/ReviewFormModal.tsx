@@ -100,6 +100,7 @@ export function ReviewFormModal({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const tagInputRef = useRef<HTMLInputElement | null>(null);
   const blurTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingColorSanitizeRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -252,19 +253,24 @@ export function ReviewFormModal({
     [form, syncEmptyDataset]
   );
 
-  const syncFromContentEditable = useCallback(() => {
-    const el = editorDivRef.current;
-    if (!el) return;
-    stripEditorDomColors(el);
-    syncEmptyDataset(el);
-    const nextDocument = serializeEditorDomToDocument(el);
-    setEditorText(extractPlainText(nextDocument));
-    setServerError(null);
-    form.setValue('body_document', nextDocument, {
-      shouldDirty: true,
-      shouldValidate: form.formState.isSubmitted,
-    });
-  }, [form, syncEmptyDataset]);
+  const syncFromContentEditable = useCallback(
+    (options?: { sanitizeColors?: boolean }) => {
+      const el = editorDivRef.current;
+      if (!el) return;
+      if (options?.sanitizeColors) {
+        stripEditorDomColors(el);
+      }
+      syncEmptyDataset(el);
+      const nextDocument = serializeEditorDomToDocument(el);
+      setEditorText(extractPlainText(nextDocument));
+      setServerError(null);
+      form.setValue('body_document', nextDocument, {
+        shouldDirty: true,
+        shouldValidate: form.formState.isSubmitted,
+      });
+    },
+    [form, syncEmptyDataset]
+  );
 
   const cleanEditorListItemsOnBlur = useCallback(() => {
     const el = editorDivRef.current;
@@ -763,10 +769,28 @@ export function ReviewFormModal({
                 insertCleanHtmlIntoEditor(editorDivRef.current, cleanHtml);
                 syncFromContentEditable();
                 updateToolbarActiveState();
+                return;
               }
+              pendingColorSanitizeRef.current = true;
+              queueMicrotask(() => {
+                if (!pendingColorSanitizeRef.current) return;
+                pendingColorSanitizeRef.current = false;
+                syncFromContentEditable({ sanitizeColors: true });
+                updateToolbarActiveState();
+              });
             }}
-            onInput={() => {
-              syncFromContentEditable();
+            onDrop={() => {
+              pendingColorSanitizeRef.current = true;
+            }}
+            onInput={(e) => {
+              const inputType = (e.nativeEvent as InputEvent).inputType ?? '';
+              const isPasteOrDrop =
+                pendingColorSanitizeRef.current ||
+                inputType === 'insertFromPaste' ||
+                inputType === 'insertFromPasteAsQuotation' ||
+                inputType === 'insertFromDrop';
+              pendingColorSanitizeRef.current = false;
+              syncFromContentEditable({ sanitizeColors: isPasteOrDrop });
               updateToolbarActiveState();
             }}
             onBlur={cleanEditorListItemsOnBlur}
