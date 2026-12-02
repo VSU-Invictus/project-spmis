@@ -833,7 +833,21 @@ export const handlers = [
     }
     const body: unknown = await request.json().catch(() => null);
     const message = isRecord(body) && typeof body.message === 'string' ? body.message : '';
-    return HttpResponse.json({ message: `Mock answer to: ${message}` });
+    const normalizedMessage = message.toLowerCase();
+    const matchingReviews = reviews.filter((review) =>
+      review.status === 'active' &&
+      review.tags.some((tag) => normalizedMessage.includes(tag.toLowerCase()))
+    );
+    const citations = matchingReviews.flatMap((review) => {
+      const student = students.find((item) => item.id === review.student_id);
+      return student
+        ? [`Student ${student.student_id_number} (review ${review.id}): "${review.body_text}"`]
+        : [];
+    });
+    const responseMessage = citations.length > 0
+      ? `Matching active review evidence: ${citations.join(' ')}`
+      : 'No matching active review evidence was found.';
+    return HttpResponse.json({ message: responseMessage });
   }),
 
   http.get('*/rest/v1/faculty_profiles', async ({ request }) => {
