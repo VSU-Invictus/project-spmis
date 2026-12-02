@@ -44,6 +44,17 @@ jobs:
       - name: Run Playwright E2E tests
         run: npm --prefix app run test:e2e
 
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-and-traces
+          path: |
+            app/playwright-report/
+            app/test-results/
+          retention-days: 14
+          if-no-files-found: ignore
+
   edge-functions:
     name: Edge Function Tests
     runs-on: ubuntu-latest
