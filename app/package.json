@@ -10,6 +10,8 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
     "contract:lint": "redocly lint ../contract/openapi.yaml --config ../contract/redocly.yaml",
     "contract:docs": "redocly build-docs ../contract/openapi.yaml --config ../contract/redocly.yaml --output public/docs/index.html",
     "contract:gen": "openapi-typescript ../contract/openapi.yaml --default-non-nullable=false -o ../contract/generated/schema.d.ts",
@@ -31,6 +33,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@redocly/cli": "2.71.0",
     "@stoplight/prism-cli": "5.16.0",
     "@tailwindcss/vite": "^4.3.3",
