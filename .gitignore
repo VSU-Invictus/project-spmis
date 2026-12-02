@@ -7,3 +7,5 @@ dist/
 /app/env.download
 *.tsbuildinfo
 .vite/
+playwright-report/
+test-results/

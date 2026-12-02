@@ -54,6 +54,10 @@ function serveMockWorker(): Plugin {
 export default defineConfig({
   plugins: [react(), serveMockup(), serveMockWorker()],
   test: {
+    include: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'tests/**/*.{test,spec}.{ts,tsx,mjs}',
+    ],
     environment: 'node',
     setupFiles: ['./src/mocks/setupTests.ts'],
     maxWorkers: 2,
