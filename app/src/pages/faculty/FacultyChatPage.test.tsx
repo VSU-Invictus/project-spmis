@@ -131,14 +131,15 @@ describe('FacultyChatPage (#156)', () => {
     const input = screen.getByPlaceholderText(/Ask about student skills/i);
     const sendButton = screen.getByRole('button', { name: /Send Message/i });
 
-    await user.type(input, 'Who excels at algorithms?');
+    await user.type(input, 'Who excels at leadership?');
     await user.click(sendButton);
 
-    expect(screen.getByText('Who excels at algorithms?')).toBeInTheDocument();
+    expect(screen.getByText('Who excels at leadership?')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText(/Mock answer to: Who excels at algorithms\?/i)).toBeInTheDocument();
+      expect(screen.getByText(/Matching active review evidence:/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/27-1-12345/)).toBeInTheDocument();
   });
 
   it('handles 429 rate limit gracefully with retry banner and preserved prompt', async () => {
