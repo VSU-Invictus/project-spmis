@@ -139,6 +139,7 @@ describe('FacultyChatPage (#156)', () => {
     await waitFor(() => {
       expect(screen.getByText(/Matching active review evidence:/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Maria Santos/)).toBeInTheDocument();
     expect(screen.getByText(/27-1-12345/)).toBeInTheDocument();
   });
 

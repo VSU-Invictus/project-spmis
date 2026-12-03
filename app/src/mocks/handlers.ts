@@ -841,7 +841,7 @@ export const handlers = [
     const citations = matchingReviews.flatMap((review) => {
       const student = students.find((item) => item.id === review.student_id);
       return student
-        ? [`Student ${student.student_id_number} (review ${review.id}): "${review.body_text}"`]
+        ? [`${student.first_name} ${student.last_name} (student ${student.student_id_number}, review ${review.id}): "${review.body_text}"`]
         : [];
     });
     const responseMessage = citations.length > 0
