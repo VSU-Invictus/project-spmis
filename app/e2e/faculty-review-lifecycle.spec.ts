@@ -694,7 +694,7 @@ test('faculty can register a student, get admin approval, and create, edit, and 
 
   const editor = page.locator('#review-editor');
   await editor.fill(reviewText);
-  await editor.press('Control+A');
+  await editor.press('ControlOrMeta+A');
   await page.getByRole('button', { name: 'Bold' }).click();
 
   await page.locator('#review-tag-input').fill(tag);
