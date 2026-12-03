@@ -134,6 +134,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** Review completion was delayed while the driver considered tag choices.
 - **Follow-up:** Capture the available tag options and guidance, then ask another outsider to select appropriate tags.
 
+##### 9. Student Workflow — Proposal or Registration Action Difficult to Locate
+
+- **Issue:** [#303 — Student proposal or registration action is difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/303)
+- **Observed:** The driver hesitated while locating the action to propose or register a student.
+- **Impact:** The student workflow was delayed.
+- **Follow-up:** Ask another outsider to locate and start student proposal or registration; record the page, labels considered, and navigation path.
+
 ---
 
 ## 2. DITL Roles and Personas
