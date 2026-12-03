@@ -98,6 +98,9 @@ describe('FacultyChatPage (#156)', () => {
     });
     expect(screen.getByText(/Hello! I am your AI Chat Assistant/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Ask about student skills/i)).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Referenced student' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View Full Profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse Student' })).toHaveAttribute('href', '/faculty/students');
   });
 
   it('blocks pending faculty and displays access restriction alert', async () => {

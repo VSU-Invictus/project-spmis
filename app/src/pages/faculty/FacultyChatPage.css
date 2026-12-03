@@ -24,8 +24,7 @@
   color: var(--muted-foreground);
 }
 
-.faculty-chat-heading a,
-.faculty-chat-context-card > a {
+.faculty-chat-heading a {
   text-decoration: none;
 }
 
@@ -59,7 +58,7 @@
 }
 
 .faculty-chat-page .ui-chat-columns {
-  grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
 }
 
@@ -103,8 +102,7 @@
   justify-content: flex-end;
 }
 
-.faculty-chat-avatar,
-.faculty-chat-context-avatar {
+.faculty-chat-avatar {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
@@ -236,68 +234,6 @@
   vertical-align: middle;
 }
 
-.faculty-chat-context-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 24px;
-  text-align: center;
-}
-
-.faculty-chat-context-avatar {
-  width: 54px;
-  height: 54px;
-  margin: 4px 0 14px;
-  font-size: 16px;
-}
-
-.faculty-chat-context-card h2 {
-  margin: 0;
-  font-size: 18px;
-}
-
-.faculty-chat-context-id {
-  margin: 4px 0 18px;
-  color: var(--muted-foreground);
-  font-size: 13px;
-}
-
-.faculty-chat-context-meta {
-  display: grid;
-  grid-template-columns: minmax(75px, 0.7fr) minmax(0, 1.3fr);
-  gap: 12px 8px;
-  width: 100%;
-  margin: 0;
-  text-align: left;
-  font-size: 12px;
-}
-
-.faculty-chat-context-meta dt {
-  color: var(--muted-foreground);
-}
-
-.faculty-chat-context-meta dd {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.faculty-chat-context-meta dd .ui-badge + .ui-badge {
-  margin-left: 4px;
-}
-
-.faculty-chat-context-note {
-  margin: 20px 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.faculty-chat-context-card > a {
-  width: 100%;
-  justify-content: center;
-  margin-top: auto;
-}
-
 .faculty-chat-footer-note {
   margin: 16px 0 0;
   color: var(--muted-foreground);
@@ -308,10 +244,6 @@
 @media (max-width: 900px) {
   .faculty-chat-page .ui-chat-prompts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .faculty-chat-page .ui-chat-columns {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .faculty-chat-page .ui-chat-card-resizable {

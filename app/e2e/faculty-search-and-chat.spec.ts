@@ -8,6 +8,18 @@ const DEPARTMENT_ID = '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb';
 const PROGRAM_ID = '8ef76d5f-e6b2-49aa-a627-171dee1b8b65';
 const TIMESTAMP = '2026-10-26T00:00:00.000Z';
 
+const studentProfile = {
+  id: STUDENT_ID,
+  student_id_number: '27-1-12345',
+  first_name: 'Maria',
+  middle_name: null,
+  last_name: 'Santos',
+  program_id: PROGRAM_ID,
+  registration_source: 'admin_direct',
+  created_at: TIMESTAMP,
+  updated_at: TIMESTAMP,
+};
+
 function makeJwt(): string {
   const encode = (value: Record<string, unknown>) =>
     Buffer.from(JSON.stringify(value))
@@ -101,20 +113,17 @@ async function installFacultyRoutes(page: Page): Promise<void> {
       });
       return;
     }
+    if (pathname === '/rest/v1/rpc/get_student_by_id' && method === 'GET') {
+      const studentId = url.searchParams.get('p_student_id');
+      await json(200, studentId === STUDENT_ID ? studentProfile : null);
+      return;
+    }
     if (pathname === '/rest/v1/rpc/search_students') {
       const allStudents = [
         {
-          id: STUDENT_ID,
-          student_id_number: '27-1-12345',
-          first_name: 'Maria',
-          middle_name: null,
-          last_name: 'Santos',
-          program_id: PROGRAM_ID,
+          ...studentProfile,
           program_name: 'Bachelor of Science in Computer Science',
-          registration_source: 'admin_direct',
           visible_review_tags: ['leadership', 'research'],
-          created_at: TIMESTAMP,
-          updated_at: TIMESTAMP,
         },
         {
           id: '27b5cc8d-1679-4e44-9e42-7b4cac5ae119',
@@ -288,6 +297,22 @@ test('clearing filters from an empty state restores the full directory', async (
   await expect(page.getByRole('link', { name: 'Maria Santos' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Juan Dela Cruz' })).toBeVisible();
   await expect(page.getByText(initialDirectoryCount)).toBeVisible();
+});
+
+test('chat opens real student profiles through Browse Student', async ({ page }) => {
+  await page.goto('/faculty/chat');
+  await expect(page.getByRole('heading', { name: 'AI Chat Assistant' })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Referenced student' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'View Full Profile' })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Browse Student' }).click();
+  await expect(page).toHaveURL('/faculty/students');
+  await page.getByRole('link', { name: 'Maria Santos', exact: true }).click();
+
+  await expect(page).toHaveURL(`/faculty/students/${STUDENT_ID}`);
+  const basicInformation = page.getByRole('region', { name: 'Basic Information' });
+  await expect(basicInformation.getByText('Maria Santos', { exact: true })).toBeVisible();
+  await expect(basicInformation.getByText(studentProfile.student_id_number, { exact: true })).toBeVisible();
 });
 
 test('chat cites active review evidence and reports when no evidence matches', async ({ page }) => {
