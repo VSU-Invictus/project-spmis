@@ -29,6 +29,16 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 - **Start conditions:** All four mandatory DITL conditions above were verified before starting.
 - **Observation:** Detailed scenario results and any defects or hesitations should be recorded in the logs below; the run did not reach clean-run acceptance.
 
+### Run #1 Observations
+
+#### Signup and Faculty Registration
+
+- The driver initially entered an email and password instead of selecting **Continue with Google**.
+- The terms statement led the driver to believe a VSU email was required. The driver returned to signup and entered a VSU email.
+- On **Complete Faculty Registration**, the driver could enter a name but could not select a department.
+- The driver could not click **Submit Registration** and returned to sign-in.
+- The driver then used **Continue with Google**, completed faculty registration, and reached the pending-verification page.
+
 ---
 
 ## 2. DITL Roles and Personas
