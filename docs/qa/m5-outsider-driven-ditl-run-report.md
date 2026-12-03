@@ -58,7 +58,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 #### Faculty Search and AI Chat
 
-- After submitting a prompt in AI Chat, the application displayed an `AI_PROVIDER_ERROR` popup.
+- After submitting a prompt in AI Chat, the application displayed an `AI_PROVIDER_ERROR` popup ([VSU-Invictus/project-spmis#297](https://github.com/VSU-Invictus/project-spmis/issues/297)).
 - The prompt, account, timestamp, and whether the driver could continue afterward were not recorded.
 
 #### Full Profile
@@ -92,10 +92,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 3. AI Chat — `AI_PROVIDER_ERROR`
 
-- **Issue:** [#297 — AI Chat returns `AI_PROVIDER_ERROR` after prompt submission](https://github.com/VSU-Invictus/project-spmis/issues/297)
+- **Issue:** [VSU-Invictus/project-spmis#297](https://github.com/VSU-Invictus/project-spmis/issues/297)
 - **Observed:** An `AI_PROVIDER_ERROR` popup appeared after prompt submission.
 - **Impact:** AI Chat did not complete successfully in this attempt.
-- **Follow-up:** Reproduce and record the prompt, account context, timestamp, and whether retry or other actions work.
+- **Triage (Backlog):** Reproduce and record the prompt, account context, timestamp, browser/device, retry behavior, and provider/network evidence.
 
 ##### 4. Full Profile — Prolonged Loading State
 
