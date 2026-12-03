@@ -90,6 +90,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The initial registration attempt was blocked.
 - **Follow-up:** Reproduce; record the form state, validation messages, and browser/device details.
 
+##### 3. AI Chat — `AI_PROVIDER_ERROR`
+
+- **Issue:** [#297 — AI Chat returns `AI_PROVIDER_ERROR` after prompt submission](https://github.com/VSU-Invictus/project-spmis/issues/297)
+- **Observed:** An `AI_PROVIDER_ERROR` popup appeared after prompt submission.
+- **Impact:** AI Chat did not complete successfully in this attempt.
+- **Follow-up:** Reproduce and record the prompt, account context, timestamp, and whether retry or other actions work.
+
 ---
 
 ## 2. DITL Roles and Personas
