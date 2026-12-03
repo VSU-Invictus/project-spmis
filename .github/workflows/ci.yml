@@ -142,7 +142,7 @@ jobs:
       - name: Install dependencies
         run: npm --prefix app ci
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright browsers
         run: npx --prefix app playwright install --with-deps chromium
 
       - name: Run Playwright E2E tests
