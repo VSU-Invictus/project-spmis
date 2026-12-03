@@ -68,7 +68,12 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
   await expect(reviewedStudentRow).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
 
+  const auditLogResponse = page.waitForResponse(response =>
+    response.url().includes('/rest/v1/audit_log_entries') &&
+    response.request().method() === 'GET',
+  );
   await page.getByRole('link', { name: 'Audit Log' }).click();
+  expect((await auditLogResponse).status()).toBe(200);
   await expect(page).toHaveURL(/\/admin\/audit-logs$/);
   await expect(page.getByRole('heading', { name: 'System Audit Trail' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'department.created' })).toBeVisible();
