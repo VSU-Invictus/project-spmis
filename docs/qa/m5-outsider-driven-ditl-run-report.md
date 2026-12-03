@@ -104,6 +104,15 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** Access to full profile details may have been blocked.
 - **Follow-up:** Determine whether the profile eventually loads or displays an error; record elapsed time and browser/device details.
 
+#### Usability Findings — Track Each Hesitation
+
+##### 5. Signup Path — `Continue with Google` Not Initially Chosen
+
+- **Issue:** [#299 — Signup methods are not immediately discoverable](https://github.com/VSU-Invictus/project-spmis/issues/299)
+- **Observed:** The driver initially chose email/password rather than **Continue with Google**.
+- **Impact:** The signup path was initially diverted.
+- **Follow-up:** Ask another outsider to complete signup and report whether the intended path is immediately obvious.
+
 ---
 
 ## 2. DITL Roles and Personas
