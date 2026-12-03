@@ -97,6 +97,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** AI Chat did not complete successfully in this attempt.
 - **Follow-up:** Reproduce and record the prompt, account context, timestamp, and whether retry or other actions work.
 
+##### 4. Full Profile — Prolonged Loading State
+
+- **Issue:** [#298 — Full profile remains in skeletal loading state](https://github.com/VSU-Invictus/project-spmis/issues/298)
+- **Observed:** The skeletal loading state remained for an extended period after **View full profile** was selected.
+- **Impact:** Access to full profile details may have been blocked.
+- **Follow-up:** Determine whether the profile eventually loads or displays an error; record elapsed time and browser/device details.
+
 ---
 
 ## 2. DITL Roles and Personas
