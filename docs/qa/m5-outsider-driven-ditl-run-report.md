@@ -120,6 +120,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The misunderstanding redirected the driver to return to signup and enter a VSU email.
 - **Follow-up:** Verify the intended email policy and ask another outsider whether the signup statement is clear.
 
+##### 7. Review Workflow — Writing Action Difficult to Locate
+
+- **Issue:** [#301 — Review-writing action is difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/301)
+- **Observed:** The driver took time to locate the review-writing action.
+- **Impact:** The review workflow was delayed.
+- **Follow-up:** Ask another outsider to locate the review-writing action; record the navigation path and any hesitation.
+
 ---
 
 ## 2. DITL Roles and Personas
