@@ -1,27 +1,33 @@
 # Issue #233 — Outsider-Driven Day in the Life Acceptance Run
 
-**Report status:** Pending execution
-**Audit date:** 2026-12-04
-**Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app (Vercel preview of `feat/m5-integration-and deployment`, real Supabase)
-**Branch/deployment under audit:** Milestone 5 deployed staging build
-**Auditor:** Outsider participant - Princess Joy Marie Madijanon
-**Scribe:** QA/PM observer (non-intervening) - @dollyraexe
+**Report status:** Incomplete — not a clean run
+**Run date:** 2026-12-03
+**Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app (Vercel preview of `feat/m5-integration-and-deployment`, real Supabase)
+**Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
+**Driver:** Princess Madijanon (outsider)
+**Scribe:** @dollyraexe (non-intervening)
 **Data environment:** Hosted Supabase with historical/synthetic data
 
 ---
 
 ## 1. Run Requirements
 
-The run is accepted only if all mandatory conditions are met:
+All four mandatory conditions were verified before Run #1 started. The run itself was incomplete and is not accepted as a clean run.
 
 | Requirement | Status | Evidence |
 |---|---|---|
-| Deployed URL and real hosted Supabase database; no localhost or mocks | Verified | Record deployment and database/environment identifiers |
-| Driven by an outsider with no team-member intervention or explanation | Pending | Record the outsider and observation notes |
-| Started from data that already contains history | Pending | Record seed/pre-existing state and synthetic fixtures |
-| No fixes or configuration changes during the run | Pending | Record build/deployment hash and scribe timeline |
+| Deployed URL and real hosted Supabase database; no localhost or mocks | Verified | Deployed preview URL above; hosted Supabase, not localhost or a mock |
+| Driven by an outsider with no team-member intervention or explanation | Verified | Princess Madijanon drove; team did not touch the keyboard or explain the UI |
+| Started from data that already contains history | Verified | Existing departments, programs, students, and reviews were present; this was not a fresh empty reset |
+| No fixes or configuration changes during the run | Verified | Scribe recorded defects and hesitations while the driver continued; no mid-run fixes |
 
-No implementation or configuration fixes are permitted after this run starts. Every defect or hesitation must be logged as an issue or follow-up while the run continues.
+Every defect or hesitation must be logged as an issue or follow-up while the run continues. No implementation or configuration fixes were made during Run #1.
+
+### Run #1 — Scribe Log
+
+- **Run status:** Incomplete — not a clean run
+- **Start conditions:** All four mandatory DITL conditions above were verified before starting.
+- **Observation:** Detailed scenario results and any defects or hesitations should be recorded in the logs below; the run did not reach clean-run acceptance.
 
 ---
 
@@ -101,10 +107,10 @@ The DITL run is clean only when there are:
 
 | Result | Status |
 |---|---|
-| Accepted | Pending |
-| Repeat required | Pending |
+| Accepted | No — Run #1 was incomplete and not clean |
+| Repeat required | Yes |
 | Rework/issue fixes required | Pending |
 
 **Repeat/acceptance notes:**
 
-_To be completed after execution._
+Run #1 did not achieve clean-run acceptance. Record detailed findings and the outcome of the repeat run here.
