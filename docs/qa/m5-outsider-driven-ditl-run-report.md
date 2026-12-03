@@ -35,7 +35,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 - The driver initially entered an email and password instead of selecting **Continue with Google**.
 - The terms statement led the driver to believe a VSU email was required. The driver returned to signup and entered a VSU email.
-- On **Complete Faculty Registration**, the driver could enter a name but could not select a department.
+- On **Complete Faculty Registration**, the driver could enter a name but could not select a department ([VSU-Invictus/project-spmis#295](https://github.com/VSU-Invictus/project-spmis/issues/295)).
 - The driver could not click **Submit Registration** and returned to sign-in.
 - The driver then used **Continue with Google**, completed faculty registration, and reached the pending-verification page.
 
@@ -72,16 +72,16 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 ### Findings Filed and Triage
 
-The following are scribe findings, not confirmed defects. Each is tracked in the linked issue; reproduction and browser/device details remain outstanding where noted.
+The following are scribe findings, not confirmed defects. Each is tracked in the linked issue; reproduction and browser/device details remain outstanding where noted. GitHub triage statuses below were checked on 2026-12-04.
 
 #### Functional Findings for Reproduction
 
 ##### 1. Faculty Registration — Department Selection Unavailable
 
-- **Issue:** [#295 — Faculty registration does not allow department selection](https://github.com/VSU-Invictus/project-spmis/issues/295)
+- **Issue:** [VSU-Invictus/project-spmis#295](https://github.com/VSU-Invictus/project-spmis/issues/295)
 - **Observed:** The driver could not select a department during the initial email/password registration attempt.
 - **Impact:** The initial registration attempt could not proceed.
-- **Follow-up:** Reproduce and record browser/device details and any relevant console or network errors.
+- **Triage (Backlog):** Reproduce and record browser/device details and any relevant console or network errors.
 
 ##### 2. Faculty Registration — Submit Action Unavailable
 
