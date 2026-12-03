@@ -1,0 +1,110 @@
+# Issue #233 — Outsider-Driven Day in the Life Acceptance Run
+
+**Report status:** Pending execution
+**Audit date:** 2026-12-04
+**Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app (Vercel preview of `feat/m5-integration-and deployment`, real Supabase)
+**Branch/deployment under audit:** Milestone 5 deployed staging build
+**Auditor:** Outsider participant - Princess Joy Marie Madijanon
+**Scribe:** QA/PM observer (non-intervening) - @dollyraexe
+**Data environment:** Hosted Supabase with historical/synthetic data
+
+---
+
+## 1. Run Requirements
+
+The run is accepted only if all mandatory conditions are met:
+
+| Requirement | Status | Evidence |
+|---|---|---|
+| Deployed URL and real hosted Supabase database; no localhost or mocks | Verified | Record deployment and database/environment identifiers |
+| Driven by an outsider with no team-member intervention or explanation | Pending | Record the outsider and observation notes |
+| Started from data that already contains history | Pending | Record seed/pre-existing state and synthetic fixtures |
+| No fixes or configuration changes during the run | Pending | Record build/deployment hash and scribe timeline |
+
+No implementation or configuration fixes are permitted after this run starts. Every defect or hesitation must be logged as an issue or follow-up while the run continues.
+
+---
+
+## 2. DITL Roles and Personas
+
+Use only synthetic accounts and synthetic student records. Do not enter real student or personal data.
+
+| Persona | Purpose | Account/result |
+|---|---|---|
+| Outsider / first-time visitor | Discover and evaluate the public experience | Pending |
+| Pending faculty | Complete onboarding and observe restricted access | Pending |
+| Active faculty | Search, review, and chat using existing history | Pending |
+| Active admin | Verify approvals, CRUD, and audit visibility | Pending |
+
+---
+
+## 3. 12-Point Acceptance Checklist
+
+| # | Criterion | Auth/Public | Faculty | Admin | Evidence / Notes |
+|---|---|---:|---:|---:|---|
+| 1 | Direct load and hard-refresh/deep-link routing | Pending | Pending | Pending | |
+| 2 | Role and authorization guards | Pending | Pending | Pending | |
+| 3 | Real live data; no mock or fixed-card data leaks | Pending | Pending | Pending | |
+| 4 | Loading and skeleton states | Pending | Pending | Pending | |
+| 5 | Empty states | Pending | Pending | Pending | |
+| 6 | Error states and inline validation | Pending | Pending | Pending | |
+| 7 | Core CRUD and end-to-end persistence after reload | Pending | Pending | Pending | |
+| 8 | Responsive layout and overflow | Pending | Pending | Pending | |
+| 9 | Theme and design-system consistency | Pending | Pending | Pending | |
+| 10 | Keyboard navigation and accessibility | Pending | Pending | Pending | |
+| 11 | Browser console and network cleanliness | Pending | Pending | Pending | |
+| 12 | Privacy and security hygiene | Pending | Pending | Pending | |
+
+Status values: `Pass`, `Fail`, `Blocked`, or `Pending`.
+
+---
+
+## 4. DITL Scenario Log
+
+Record each action as observed by the outsider, with no coaching or team explanation.
+
+| Step | Starting state | Outsider action | Expected result | Actual result | Evidence | Issue |
+|---:|---|---|---|---|---|---|
+| 1 | Deployed public entry point | First-time visitor explores the app | Clear sign-in or sign-up path | Pending | | |
+| 2 | Public/auth flow | Sign up or sign in through the supported method | Accepted account/session or clear verification state | Pending | | |
+| 3 | Pending faculty state | Attempt authorized faculty and admin routes | Protected routes remain blocked | Pending | | |
+| 4 | Active faculty with history | Search/filter and open a student | Existing historical data renders correctly | Pending | | |
+| 5 | Active faculty with history | Create/edit/hide a review | Review persists and history updates correctly | Pending | | |
+| 6 | Active faculty | Submit chat prompts | Real response, retrieval, and references appear | Pending | | |
+| 7 | Active faculty | Reload, sign out, and return | Session and persisted data remain consistent | Pending | | |
+| 8 | Active admin | Process pending application queues | Decisions persist and audit entries appear | Pending | | |
+| 9 | Active admin | Perform permitted CRUD | Valid changes persist; conflicts return usable errors | Pending | | |
+| 10 | Outsider/unauthorized user | Request protected URLs directly | Redirect or denial is enforced | Pending | | |
+| 11 | Across the run | Observe console, network, layout, and keyboard behavior | No blocking runtime or accessibility defect | Pending | | |
+
+---
+
+## 5. Defect and Hesitation Log
+
+The scribe must record every defect or hesitation without intervening or fixing it during the run.
+
+| Time | Persona/screen | Observation | Severity | Reproducible | GitHub issue |
+|---|---|---|---|---|---|
+| | | | | | |
+
+---
+
+## 6. Completion Decision
+
+The DITL run is clean only when there are:
+
+- no blocking defects;
+- no unresolved security or authorization defects;
+- no unhandled runtime exceptions;
+- no mock data leaks or real personal data;
+- all 12 checklist items passing for Auth/Public, Faculty, and Admin scopes.
+
+| Result | Status |
+|---|---|
+| Accepted | Pending |
+| Repeat required | Pending |
+| Rework/issue fixes required | Pending |
+
+**Repeat/acceptance notes:**
+
+_To be completed after execution._
