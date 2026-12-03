@@ -63,7 +63,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 #### Full Profile
 
-- After selecting **View full profile**, the page remained in a skeletal loading state for an extended period.
+- After selecting **View full profile**, the page remained in a skeletal loading state for an extended period ([VSU-Invictus/project-spmis#298](https://github.com/VSU-Invictus/project-spmis/issues/298)).
 - The notes do not establish whether the page eventually loaded or displayed an error.
 
 #### Audit Log
@@ -99,10 +99,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 4. Full Profile — Prolonged Loading State
 
-- **Issue:** [#298 — Full profile remains in skeletal loading state](https://github.com/VSU-Invictus/project-spmis/issues/298)
+- **Issue:** [VSU-Invictus/project-spmis#298](https://github.com/VSU-Invictus/project-spmis/issues/298)
 - **Observed:** The skeletal loading state remained for an extended period after **View full profile** was selected.
 - **Impact:** Access to full profile details may have been blocked.
-- **Follow-up:** Determine whether the profile eventually loads or displays an error; record elapsed time and browser/device details.
+- **Triage (Todo):** Determine whether the profile eventually loads or displays an error; record elapsed time, browser/device, and console/network evidence.
 
 #### Usability Findings — Track Each Hesitation
 
