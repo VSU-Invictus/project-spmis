@@ -40,13 +40,15 @@ Top level: `README.md`, `ai-context.md`, `.gitignore`, `.github/`, `app/`, `cont
 * **`docs/` — Documentation, Contract Decisions, QA Logs & Changelog.**
   * `docs/contract-decisions.md` records architectural decisions and trade-offs for the OpenAPI contract (`v1.0.0`, `v1.1.0`, `v2.0.0`).
   * `docs/api/` holds QA endpoint test logs (`faculty-admin-api-tests.md`), manual `#213` E2E results (`issue-213-e2e-results.md`), and E2E test specifications (`e2e-test-cases.md`).
+  * `docs/qa/` holds the Milestone 5 consolidated 12-Point QA Pass report and prioritized follow-up backlog (`m5-12-point-qa-report.md`).
   * `docs/change log/CHANGELOG.md` (Keep a Changelog format; update under `[Unreleased]` alongside relevant PRs per MoM #6).
-* **`.github/workflows/ci.yml` — Automated CI Merge Gate (4 Jobs).**
-  * Runs four required status check jobs on PRs and pushes to `main`, `staging`, `dev`, `feat/**`, `fix/**`, and `qa/**`:
+* **`.github/workflows/ci.yml` — Automated CI Merge Gate (5 Jobs).**
+  * Runs five required status check jobs on PRs and pushes to `main`, `staging`, `dev`, `feat/**`, `fix/**`, and `qa/**`:
     1. `Edge Function Tests` (`edge-functions` — Deno `v2.x`, offline `--cached-only --lock=deno.lock --allow-env --deny-net`).
     2. `Database Migrations & pgTAP Tests` (`database` — Supabase CLI `3.4.0`, `supabase start`, `supabase test db`).
     3. `Contract Lint, Check & Docs` (`contract` — `contract:lint`, `contract:check`, `contract:docs` + freshness diff + Redoc artifact upload).
     4. `Typecheck, Unit Tests & Build` (`app` — `typecheck`, `test` via `vitest run`, and `build`).
+    5. `Playwright E2E Tests` (`e2e` — Chromium `npm --prefix app run test:e2e`, uploading reports/traces on failure).
 
 ---
 
