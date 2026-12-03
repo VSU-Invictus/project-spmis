@@ -127,6 +127,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The review workflow was delayed.
 - **Follow-up:** Ask another outsider to locate the review-writing action; record the navigation path and any hesitation.
 
+##### 8. Review Tags — Selection Guidance Unclear
+
+- **Issue:** [#302 — Review tags lack clear selection guidance](https://github.com/VSU-Invictus/project-spmis/issues/302)
+- **Observed:** The driver was unsure which tags to use.
+- **Impact:** Review completion was delayed while the driver considered tag choices.
+- **Follow-up:** Capture the available tag options and guidance, then ask another outsider to select appropriate tags.
+
 ---
 
 ## 2. DITL Roles and Personas
