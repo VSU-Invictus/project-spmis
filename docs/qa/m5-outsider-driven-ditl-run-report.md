@@ -56,6 +56,16 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 - The review was submitted and later deleted. The notes do not establish whether deletion was intentional test cleanup, so it is not recorded as a defect.
 - When attempting to hide a review, the driver hesitated while locating the previously submitted review.
 
+#### Faculty Search and AI Chat
+
+- After submitting a prompt in AI Chat, the application displayed an `AI_PROVIDER_ERROR` popup.
+- The prompt, account, timestamp, and whether the driver could continue afterward were not recorded.
+
+#### Full Profile
+
+- After selecting **View full profile**, the page remained in a skeletal loading state for an extended period.
+- The notes do not establish whether the page eventually loaded or displayed an error.
+
 ---
 
 ## 2. DITL Roles and Personas
