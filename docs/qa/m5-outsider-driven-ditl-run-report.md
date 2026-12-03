@@ -34,7 +34,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 #### Signup and Faculty Registration
 
 - The driver initially entered an email and password instead of selecting **Continue with Google**.
-- The terms statement led the driver to believe a VSU email was required. The driver returned to signup and entered a VSU email.
+- The terms statement led the driver to believe a VSU email was required. The driver returned to signup and entered a VSU email ([VSU-Invictus/project-spmis#300](https://github.com/VSU-Invictus/project-spmis/issues/300)).
 - On **Complete Faculty Registration**, the driver could enter a name but could not select a department ([VSU-Invictus/project-spmis#295](https://github.com/VSU-Invictus/project-spmis/issues/295)).
 - The driver could not click **Submit Registration** and returned to sign-in.
 - The driver then used **Continue with Google**, completed faculty registration, and reached the pending-verification page.
@@ -115,10 +115,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 6. Terms Statement — Email Requirement Misunderstood
 
-- **Issue:** [#300 — Signup terms should clarify email requirements](https://github.com/VSU-Invictus/project-spmis/issues/300)
+- **Issue:** [VSU-Invictus/project-spmis#300](https://github.com/VSU-Invictus/project-spmis/issues/300)
 - **Observed:** The driver believed a VSU email was required.
 - **Impact:** The misunderstanding redirected the driver to return to signup and enter a VSU email.
-- **Follow-up:** Verify the intended email policy and ask another outsider whether the signup statement is clear.
+- **Triage (Backlog):** Verify the intended email policy, capture the exact signup text, and ask another outsider whether it is clear.
 
 ##### 7. Review Workflow — Writing Action Difficult to Locate
 
