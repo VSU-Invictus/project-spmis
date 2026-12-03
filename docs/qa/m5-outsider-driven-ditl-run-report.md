@@ -47,7 +47,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 #### Student Proposal or Registration
 
-- The driver hesitated while locating the action to propose or register a student.
+- The driver hesitated while locating the action to propose or register a student ([VSU-Invictus/project-spmis#303](https://github.com/VSU-Invictus/project-spmis/issues/303)).
 
 #### Faculty Reviews
 
@@ -136,10 +136,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 9. Student Workflow — Proposal or Registration Action Difficult to Locate
 
-- **Issue:** [#303 — Student proposal or registration action is difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/303)
+- **Issue:** [VSU-Invictus/project-spmis#303](https://github.com/VSU-Invictus/project-spmis/issues/303)
 - **Observed:** The driver hesitated while locating the action to propose or register a student.
 - **Impact:** The student workflow was delayed.
-- **Follow-up:** Ask another outsider to locate and start student proposal or registration; record the page, labels considered, and navigation path.
+- **Triage (Backlog):** Ask another outsider to locate and start student proposal or registration; record the page, labels considered, and navigation path.
 
 ##### 10. Review Visibility — Hide Action Difficult to Locate
 
