@@ -33,10 +33,8 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 #### Signup and Faculty Registration
 
-- The driver initially entered an email and password instead of selecting **Continue with Google**.
 - The terms statement led the driver to believe a VSU email was required. The driver returned to signup and entered a VSU email ([VSU-Invictus/project-spmis#300](https://github.com/VSU-Invictus/project-spmis/issues/300)).
 - On **Complete Faculty Registration**, the driver could enter a name but could not select a department ([VSU-Invictus/project-spmis#295](https://github.com/VSU-Invictus/project-spmis/issues/295)).
-- The driver could not click **Submit Registration** and returned to sign-in.
 - The driver then used **Continue with Google**, completed faculty registration, and reached the pending-verification page.
 
 #### Admin Approval and Login
@@ -51,7 +49,6 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 #### Faculty Reviews
 
-- The driver took time to locate the action for writing a review.
 - The driver was unsure which tags to use ([VSU-Invictus/project-spmis#302](https://github.com/VSU-Invictus/project-spmis/issues/302)).
 - The review was submitted and later deleted. The notes do not establish whether deletion was intentional test cleanup, so it is not recorded as a defect.
 - When attempting to hide a review, the driver hesitated while locating the previously submitted review ([VSU-Invictus/project-spmis#294](https://github.com/VSU-Invictus/project-spmis/issues/294)).
@@ -83,21 +80,14 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The initial registration attempt could not proceed.
 - **Triage (Backlog):** Reproduce and record browser/device details and any relevant console or network errors.
 
-##### 2. Faculty Registration — Submit Action Unavailable
-
-- **Issue:** [#296 — Faculty registration submit action is unavailable](https://github.com/VSU-Invictus/project-spmis/issues/296)
-- **Observed:** The driver could not click **Submit Registration** and returned to sign-in.
-- **Impact:** The initial registration attempt was blocked.
-- **Follow-up:** Reproduce; record the form state, validation messages, and browser/device details.
-
-##### 3. AI Chat — `AI_PROVIDER_ERROR`
+##### 2. AI Chat — `AI_PROVIDER_ERROR`
 
 - **Issue:** [VSU-Invictus/project-spmis#297](https://github.com/VSU-Invictus/project-spmis/issues/297)
 - **Observed:** An `AI_PROVIDER_ERROR` popup appeared after prompt submission.
 - **Impact:** AI Chat did not complete successfully in this attempt.
 - **Triage (Backlog):** Reproduce and record the prompt, account context, timestamp, browser/device, retry behavior, and provider/network evidence.
 
-##### 4. Full Profile — Prolonged Loading State
+##### 3. Full Profile — Prolonged Loading State
 
 - **Issue:** [VSU-Invictus/project-spmis#298](https://github.com/VSU-Invictus/project-spmis/issues/298)
 - **Observed:** The skeletal loading state remained for an extended period after **View full profile** was selected.
@@ -106,42 +96,28 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 #### Usability Findings — Track Each Hesitation
 
-##### 5. Signup Path — `Continue with Google` Not Initially Chosen
-
-- **Issue:** [#299 — Signup methods are not immediately discoverable](https://github.com/VSU-Invictus/project-spmis/issues/299)
-- **Observed:** The driver initially chose email/password rather than **Continue with Google**.
-- **Impact:** The signup path was initially diverted.
-- **Follow-up:** Ask another outsider to complete signup and report whether the intended path is immediately obvious.
-
-##### 6. Terms Statement — Email Requirement Misunderstood
+##### 4. Terms Statement — Email Requirement Misunderstood
 
 - **Issue:** [VSU-Invictus/project-spmis#300](https://github.com/VSU-Invictus/project-spmis/issues/300)
 - **Observed:** The driver believed a VSU email was required.
 - **Impact:** The misunderstanding redirected the driver to return to signup and enter a VSU email.
 - **Triage (Backlog):** Verify the intended email policy, capture the exact signup text, and ask another outsider whether it is clear.
 
-##### 7. Review Workflow — Writing Action Difficult to Locate
-
-- **Issue:** [#301 — Review-writing action is difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/301)
-- **Observed:** The driver took time to locate the review-writing action.
-- **Impact:** The review workflow was delayed.
-- **Follow-up:** Ask another outsider to locate the review-writing action; record the navigation path and any hesitation.
-
-##### 8. Review Tags — Selection Guidance Unclear
+##### 5. Review Tags — Selection Guidance Unclear
 
 - **Issue:** [VSU-Invictus/project-spmis#302](https://github.com/VSU-Invictus/project-spmis/issues/302)
 - **Observed:** The driver was unsure which tags to use.
 - **Impact:** Review completion was delayed while the driver considered tag choices.
 - **Triage (Backlog):** Capture the tag options and current guidance, then ask another outsider to explain and select suitable tags.
 
-##### 9. Student Workflow — Proposal or Registration Action Difficult to Locate
+##### 6. Student Workflow — Proposal or Registration Action Difficult to Locate
 
 - **Issue:** [VSU-Invictus/project-spmis#303](https://github.com/VSU-Invictus/project-spmis/issues/303)
 - **Observed:** The driver hesitated while locating the action to propose or register a student.
 - **Impact:** The student workflow was delayed.
 - **Triage (Backlog):** Ask another outsider to locate and start student proposal or registration; record the page, labels considered, and navigation path.
 
-##### 10. Review Visibility — Hide Action Difficult to Locate
+##### 7. Review Visibility — Hide Action Difficult to Locate
 
 - **Issue:** [VSU-Invictus/project-spmis#294](https://github.com/VSU-Invictus/project-spmis/issues/294)
 - **Observed:** The driver hesitated while locating the previously submitted review to hide.
