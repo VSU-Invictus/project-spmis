@@ -54,7 +54,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 - The driver took time to locate the action for writing a review.
 - The driver was unsure which tags to use ([VSU-Invictus/project-spmis#302](https://github.com/VSU-Invictus/project-spmis/issues/302)).
 - The review was submitted and later deleted. The notes do not establish whether deletion was intentional test cleanup, so it is not recorded as a defect.
-- When attempting to hide a review, the driver hesitated while locating the previously submitted review.
+- When attempting to hide a review, the driver hesitated while locating the previously submitted review ([VSU-Invictus/project-spmis#294](https://github.com/VSU-Invictus/project-spmis/issues/294)).
 
 #### Faculty Search and AI Chat
 
@@ -143,10 +143,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 10. Review Visibility — Hide Action Difficult to Locate
 
-- **Issue:** [#294 — Review visibility controls are difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/294)
+- **Issue:** [VSU-Invictus/project-spmis#294](https://github.com/VSU-Invictus/project-spmis/issues/294)
 - **Observed:** The driver hesitated while locating the previously submitted review to hide.
 - **Impact:** Review visibility management was delayed; failure to hide was not reported.
-- **Follow-up:** Ask another outsider to find and hide a submitted review, then confirm the expected visibility result.
+- **Triage (Backlog):** Ask another outsider to find and hide a submitted review, then confirm the expected visibility result. Establish whether the observed deletion was intentional cleanup; do not treat it as a defect without evidence.
 
 ---
 
