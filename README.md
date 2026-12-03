@@ -45,7 +45,7 @@ Three roles are supported:
 | Role | Name | GitHub Username |
 |---|---|---|
 | Team Leader | Bandibas, Norman John N. | `@eNJay143` |
-| Frontend Lead, UI/UX | Arañez, Carl Roy F. | `@carlroyaranez` |
+| Frontend Lead, UI/UX | Arañez, Carl Roy F. | `@CaptainKaru` |
 | Frontend Dev, UI/UX | Asis, Monarch Renante G. | `@mrAsis1` |
 | Frontend Dev | Paloma, Nexus Francisco | `@NexusfPaloma` |
 | Frontend Dev | Vega, Geryme M. | `@gerymeee` |
