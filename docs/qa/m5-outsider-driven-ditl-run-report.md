@@ -113,6 +113,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The signup path was initially diverted.
 - **Follow-up:** Ask another outsider to complete signup and report whether the intended path is immediately obvious.
 
+##### 6. Terms Statement — Email Requirement Misunderstood
+
+- **Issue:** [#300 — Signup terms should clarify email requirements](https://github.com/VSU-Invictus/project-spmis/issues/300)
+- **Observed:** The driver believed a VSU email was required.
+- **Impact:** The misunderstanding redirected the driver to return to signup and enter a VSU email.
+- **Follow-up:** Verify the intended email policy and ask another outsider whether the signup statement is clear.
+
 ---
 
 ## 2. DITL Roles and Personas
