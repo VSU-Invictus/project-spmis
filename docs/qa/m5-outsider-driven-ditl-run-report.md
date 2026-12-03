@@ -83,6 +83,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The initial registration attempt could not proceed.
 - **Follow-up:** Reproduce and record browser/device details and any relevant console or network errors.
 
+##### 2. Faculty Registration — Submit Action Unavailable
+
+- **Issue:** [#296 — Faculty registration submit action is unavailable](https://github.com/VSU-Invictus/project-spmis/issues/296)
+- **Observed:** The driver could not click **Submit Registration** and returned to sign-in.
+- **Impact:** The initial registration attempt was blocked.
+- **Follow-up:** Reproduce; record the form state, validation messages, and browser/device details.
+
 ---
 
 ## 2. DITL Roles and Personas
