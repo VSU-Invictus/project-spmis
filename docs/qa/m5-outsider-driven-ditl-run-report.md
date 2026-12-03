@@ -204,7 +204,8 @@ The DITL run is clean only when there are:
 |---|---|
 | Accepted | No — Run #1 was incomplete and not clean |
 | Repeat required | Yes |
-| Rework/issue fixes required | Pending |
+| Rework/issue fixes required | Required before Run #2 |
+| “No real student data” DoD evidence | Undocumented |
 
 **Repeat/acceptance notes:**
 
