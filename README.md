@@ -250,7 +250,7 @@ docs/
   api/                           # QA Prism endpoint test logs, manual #213 E2E results, and E2E test specs
   change log/                    # project changelog tracking (CHANGELOG.md)
 .github/
-  workflows/ci.yml               # automated CI merge-gate pipeline (edge-functions, database, contract, app jobs)
+  workflows/ci.yml               # automated CI merge-gate pipeline (edge-functions, database, contract, app, and E2E jobs)
   ISSUE_TEMPLATE/                # task, bug report, and QA test-case issue templates
   PULL_REQUEST_TEMPLATE.md       # pull request checklist and reviewer guidelines
 ```
