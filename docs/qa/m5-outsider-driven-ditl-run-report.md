@@ -70,6 +70,19 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 - The Admin inspected the Audit Log without reported hesitation.
 
+### Findings Filed and Triage
+
+The following are scribe findings, not confirmed defects. Each is tracked in the linked issue; reproduction and browser/device details remain outstanding where noted.
+
+#### Functional Findings for Reproduction
+
+##### 1. Faculty Registration — Department Selection Unavailable
+
+- **Issue:** [#295 — Faculty registration does not allow department selection](https://github.com/VSU-Invictus/project-spmis/issues/295)
+- **Observed:** The driver could not select a department during the initial email/password registration attempt.
+- **Impact:** The initial registration attempt could not proceed.
+- **Follow-up:** Reproduce and record browser/device details and any relevant console or network errors.
+
 ---
 
 ## 2. DITL Roles and Personas
