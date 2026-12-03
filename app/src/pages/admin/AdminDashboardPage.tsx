@@ -149,7 +149,7 @@ function DashboardOverview({ profileId }: { profileId: string }) {
           {audits.isSuccess && <span>
             Showing {shownAudits.length}{auditTotal != null && ` of ${auditTotal}`} {auditCount === 1 ? 'log' : 'logs'}
           </span>}
-          <Link className="ui-link-neutral" to="/admin/audit-log">View All Logs →</Link>
+          <Link className="ui-link-neutral" to="/admin/audit-logs">View All Logs →</Link>
         </div>
       </aside>
     </div>

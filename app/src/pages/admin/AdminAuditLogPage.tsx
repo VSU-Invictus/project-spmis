@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { AppShell } from '../../components/navigation/AppShell';
 import {
   TableContainer,
@@ -12,13 +13,16 @@ import {
   EmptyState,
   Badge,
   Button,
+  TablePaginationFooter,
 } from '../../components/ui';
-import { useAuditLogs } from '../../hooks/useAuditLogs';
+import { useAuditLogPage } from '../../hooks/useAuditLogs';
 
 export function AdminAuditLogPage() {
-  const { data: auditLogs, isPending, isFetching, isError, error, refetch } = useAuditLogs({
-    order: 'created_at.desc,id.asc',
-  });
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const { data, isPending, isFetching, isError, error, refetch } =
+    useAuditLogPage(pageSize, (page - 1) * pageSize);
+  const auditLogs = data?.entries;
   const isLoading = useMinimumLoadingDuration(isPending || isFetching);
 
   return (
@@ -118,6 +122,17 @@ export function AdminAuditLogPage() {
             </TableBody>
           </Table>
         </TableContainer>
+        <TablePaginationFooter
+          currentPage={page}
+          totalPages={Math.max(1, Math.ceil((data?.total ?? 0) / pageSize))}
+          totalEntries={data?.total ?? 0}
+          pageSize={pageSize}
+          onPageSizeChange={size => { setPageSize(size); setPage(1); }}
+          onPageChange={setPage}
+          isLoading={isLoading}
+          entityName="audit entries"
+          singularEntityName="audit entry"
+        />
       </div>
     </AppShell>
   );

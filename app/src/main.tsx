@@ -226,6 +226,7 @@ const router = createBrowserRouter([
             { path: 'departments', element: <AdminTaxonomyManagementPage mode="departments" /> },
             { path: 'programs', element: <AdminTaxonomyManagementPage mode="programs" /> },
             { path: 'audit-log', element: <AdminAuditLogPage /> },
+            { path: 'audit-logs', element: <AdminAuditLogPage /> },
             { path: 'faculty', element: <AdminFacultyPage /> },
           ],
         }],

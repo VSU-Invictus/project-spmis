@@ -272,7 +272,16 @@ const restore = <T>(target: T[], initial: T[]) => {
   target.splice(0, target.length, ...structuredClone(initial));
 };
 
-const auditLogs = [
+const auditLogs: Array<{
+  id: string;
+  actor_id: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}> = [
   {
     id: '9e259155-705c-46fb-9530-c0f100cfca0f',
     actor_id: ownerId,
@@ -284,6 +293,20 @@ const auditLogs = [
     created_at: now,
   },
 ];
+const initialAuditLogs = structuredClone(auditLogs);
+
+function recordAdminAudit(action: string, entityType: string, entityId: string, name: string) {
+  auditLogs.push({
+    id: crypto.randomUUID(),
+    actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    actor_role: 'admin',
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    metadata: { name },
+    created_at: new Date().toISOString(),
+  });
+}
 
 let chatbotCallCount = 0;
 let nextReviewId = 1;
@@ -565,6 +588,7 @@ export const handlers = [
     };
 
     students.push(student);
+    recordAdminAudit('student.created', 'student', student.id, student.first_name);
     return HttpResponse.json([student], { status: 201 });
   }),
 
@@ -1185,7 +1209,7 @@ export const handlers = [
 
     const timestamp = new Date().toISOString();
     const department = {
-      id: `mock-department-${departments.length + 1}`,
+      id: crypto.randomUUID(),
       name,
       status: 'approved' as const,
       proposed_by: null,
@@ -1194,6 +1218,7 @@ export const handlers = [
     };
 
     departments.push(department);
+    recordAdminAudit('department.created', 'department', department.id, department.name);
     return HttpResponse.json([department], { status: 201 });
   }),
 
@@ -1295,7 +1320,7 @@ export const handlers = [
 
     const timestamp = new Date().toISOString();
     const program = {
-      id: `mock-program-${programs.length + 1}`,
+      id: crypto.randomUUID(),
       name,
       status: 'approved' as const,
       proposed_by: null,
@@ -1304,6 +1329,7 @@ export const handlers = [
     };
 
     programs.push(program);
+    recordAdminAudit('program.created', 'program', program.id, program.name);
     return HttpResponse.json([program], { status: 201 });
   }),
 
@@ -1385,6 +1411,7 @@ export const __resetMocks = () => {
   restore(departments, initialDepartments);
   restore(programs, initialPrograms);
   restore(facultyProfiles, initialFacultyProfiles);
+  restore(auditLogs, initialAuditLogs);
   restore(reviews, [initialReview]);
   restore(reviewRevisions, [initialRevision]);
 };

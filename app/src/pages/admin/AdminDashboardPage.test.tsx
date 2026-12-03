@@ -49,7 +49,7 @@ function renderDashboard() {
           <MemoryRouter initialEntries={['/admin/dashboard']}>
             <Routes>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
-              <Route path="/admin/audit-log" element={<AdminAuditLogPage />} />
+              <Route path="/admin/audit-logs" element={<AdminAuditLogPage />} />
             </Routes>
           </MemoryRouter>
         </ThemeProvider>
@@ -63,7 +63,7 @@ it('uses the total from the existing audit fixture and preserves the full-log li
   const activity = renderDashboard();
   expect(await activity.findByText('Showing 1 of 1 log')).toBeInTheDocument();
   const link = activity.getByRole('link', { name: /View All Logs/ });
-  expect(link).toHaveAttribute('href', '/admin/audit-log');
+  expect(link).toHaveAttribute('href', '/admin/audit-logs');
   fireEvent.click(link);
   expect(await screen.findByRole('heading', { name: 'System Audit Trail' })).toBeInTheDocument();
   expect(await screen.findByRole('cell', { name: 'review.created' })).toBeInTheDocument();

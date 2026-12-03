@@ -19,6 +19,7 @@ const reviewExactPaths = new Set([
   '/rest/v1/programs',
   '/functions/v1/reviews',
 ]);
+const taxonomyPaths = new Set(['/rest/v1/departments']);
 
 export function isReviewMockPath(pathname: string): boolean {
   return reviewExactPaths.has(pathname) || pathname.startsWith('/functions/v1/reviews/');
@@ -28,6 +29,11 @@ export function isReviewMockRequest(request: Request, apiOrigin: string): boolea
   const url = new URL(request.url);
   if (url.origin !== apiOrigin) return false;
   return isReviewMockPath(url.pathname);
+}
+
+function isTaxonomyMockRequest(request: Request, apiOrigin: string): boolean {
+  const url = new URL(request.url);
+  return url.origin === apiOrigin && taxonomyPaths.has(url.pathname);
 }
 
 export async function isRosterMockRequest(request: Request, apiOrigin: string): Promise<boolean> {
@@ -88,15 +94,21 @@ export async function localMockHandlers(apiOrigin: string) {
   const reviewMatched = handlers.filter(
     ({ info }) => typeof info.path === 'string' && isReviewMockPath(info.path.slice(1)),
   );
+  const taxonomyMatched = handlers.filter(
+    ({ info }) => typeof info.path === 'string' && taxonomyPaths.has(info.path.slice(1)),
+  );
   return [
     auditLogHandler(apiOrigin),
     http.all(
       async ({ request }) =>
-        !(await isRosterMockRequest(request, apiOrigin)) && !isReviewMockRequest(request, apiOrigin),
+        !(await isRosterMockRequest(request, apiOrigin)) &&
+        !isReviewMockRequest(request, apiOrigin) &&
+        !isTaxonomyMockRequest(request, apiOrigin),
       () => passthrough(),
     ),
     ...rosterMatched,
     ...reviewMatched,
+    ...taxonomyMatched,
   ];
 }
 
