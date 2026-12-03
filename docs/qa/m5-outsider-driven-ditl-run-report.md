@@ -49,6 +49,13 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 
 - The driver hesitated while locating the action to propose or register a student.
 
+#### Faculty Reviews
+
+- The driver took time to locate the action for writing a review.
+- The driver was unsure which tags to use.
+- The review was submitted and later deleted. The notes do not establish whether deletion was intentional test cleanup, so it is not recorded as a defect.
+- When attempting to hide a review, the driver hesitated while locating the previously submitted review.
+
 ---
 
 ## 2. DITL Roles and Personas
