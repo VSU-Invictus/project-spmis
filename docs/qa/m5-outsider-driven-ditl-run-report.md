@@ -141,6 +141,13 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 - **Impact:** The student workflow was delayed.
 - **Follow-up:** Ask another outsider to locate and start student proposal or registration; record the page, labels considered, and navigation path.
 
+##### 10. Review Visibility — Hide Action Difficult to Locate
+
+- **Issue:** [#294 — Review visibility controls are difficult to locate](https://github.com/VSU-Invictus/project-spmis/issues/294)
+- **Observed:** The driver hesitated while locating the previously submitted review to hide.
+- **Impact:** Review visibility management was delayed; failure to hide was not reported.
+- **Follow-up:** Ask another outsider to find and hide a submitted review, then confirm the expected visibility result.
+
 ---
 
 ## 2. DITL Roles and Personas
