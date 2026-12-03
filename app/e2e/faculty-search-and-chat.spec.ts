@@ -37,6 +37,7 @@ async function installFacultyRoutes(page: Page): Promise<void> {
       'access-control-allow-origin': '*',
       'access-control-allow-methods': 'GET,POST,PATCH,DELETE,OPTIONS',
       'access-control-allow-headers': 'authorization,apikey,content-type,prefer,x-client-info,x-supabase-api-version',
+      'access-control-expose-headers': 'content-range',
     };
     const json = async (status: number, body: unknown, extra: Record<string, string> = {}) =>
       route.fulfill({
