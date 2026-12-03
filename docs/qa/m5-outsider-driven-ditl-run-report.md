@@ -209,3 +209,14 @@ The DITL run is clean only when there are:
 **Repeat/acceptance notes:**
 
 Run #1 did not achieve clean-run acceptance. Record detailed findings and the outcome of the repeat run here.
+
+## 7. Outcome and Next Steps
+
+**Clean-run confirmation: Not achieved.** The four mandatory DITL conditions were verified, but Run #1 included registration blockers, an AI Chat error, and a prolonged profile-loading state. The “no real student data” DoD check also remains undocumented.
+
+Next steps:
+
+- Reproduce and triage each of the seven linked issues above, recording the requested browser/device, form, timing, and console/network details.
+- Address confirmed blocking defects and deploy the fixes before starting Run #2.
+- Record evidence for the “no real student data” DoD check before final acceptance.
+- Repeat the full outsider-driven DITL cycle and document clean-run confirmation only after all acceptance criteria pass.
