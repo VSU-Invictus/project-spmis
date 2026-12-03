@@ -20,9 +20,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {
-      ...process.env,
-      VITE_SUPABASE_URL: 'http://localhost:4010',
-      VITE_USE_MOCK_AUTH: 'true',
+      VITE_SUPABASE_URL: process.env.VITE_SUPABASE_URL ?? 'http://127.0.0.1:54321',
+      VITE_SUPABASE_PUBLISHABLE_KEY: process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? 'mock-anon-key',
+      VITE_USE_MOCK_AUTH: process.env.VITE_USE_MOCK_AUTH ?? 'false',
     },
   },
 });
