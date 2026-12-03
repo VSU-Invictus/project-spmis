@@ -52,7 +52,7 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 #### Faculty Reviews
 
 - The driver took time to locate the action for writing a review.
-- The driver was unsure which tags to use.
+- The driver was unsure which tags to use ([VSU-Invictus/project-spmis#302](https://github.com/VSU-Invictus/project-spmis/issues/302)).
 - The review was submitted and later deleted. The notes do not establish whether deletion was intentional test cleanup, so it is not recorded as a defect.
 - When attempting to hide a review, the driver hesitated while locating the previously submitted review.
 
@@ -129,10 +129,10 @@ The following are scribe findings, not confirmed defects. Each is tracked in the
 
 ##### 8. Review Tags — Selection Guidance Unclear
 
-- **Issue:** [#302 — Review tags lack clear selection guidance](https://github.com/VSU-Invictus/project-spmis/issues/302)
+- **Issue:** [VSU-Invictus/project-spmis#302](https://github.com/VSU-Invictus/project-spmis/issues/302)
 - **Observed:** The driver was unsure which tags to use.
 - **Impact:** Review completion was delayed while the driver considered tag choices.
-- **Follow-up:** Capture the available tag options and guidance, then ask another outsider to select appropriate tags.
+- **Triage (Backlog):** Capture the tag options and current guidance, then ask another outsider to explain and select suitable tags.
 
 ##### 9. Student Workflow — Proposal or Registration Action Difficult to Locate
 
