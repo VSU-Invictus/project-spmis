@@ -39,6 +39,16 @@ Every defect or hesitation must be logged as an issue or follow-up while the run
 - The driver could not click **Submit Registration** and returned to sign-in.
 - The driver then used **Continue with Google**, completed faculty registration, and reached the pending-verification page.
 
+#### Admin Approval and Login
+
+- Admin login completed without reported difficulty.
+- After the faculty account was approved, the faculty member successfully logged in.
+- Admin approval of the proposed student completed without reported difficulty.
+
+#### Student Proposal or Registration
+
+- The driver hesitated while locating the action to propose or register a student.
+
 ---
 
 ## 2. DITL Roles and Personas
