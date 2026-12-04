@@ -5,6 +5,7 @@ import { Alert, Badge, Button, DataTable, Input } from '../../components/ui';
 import { useSession } from '../../context/SessionContext';
 import { useOwnApplications, type ApprovalQueueItem } from '../../hooks/useApprovalQueueItems';
 import { ApiRequestError } from '../../lib/api';
+import { FacultyStudentRegistration } from './FacultyStudentRegistration';
 import './FacultyApplicationsPage.css';
 
 function applicationType(item: ApprovalQueueItem) {
@@ -57,8 +58,13 @@ function ApplicationHistory({ profileId }: { profileId: string }) {
     `${applicationType(item)} ${recordName(item)}`.toLowerCase().includes(search.trim().toLowerCase()));
   return <AppShell role="faculty" activeNavKey="applications" breadcrumb="Faculty Portal / Applications">
     <div className="faculty-applications">
-      <div className="header"><div><h1 className="ui-heading-1">Your applications</h1>
-        <p>Track your student registrations, program proposals, and department proposals.</p></div></div>
+      <div className="header">
+        <div>
+          <h1 className="ui-heading-1">Your applications</h1>
+          <p>Track your student registrations, program proposals, and department proposals.</p>
+        </div>
+        <FacultyStudentRegistration />
+      </div>
       <div className="controls-container">
         <div className="search-wrapper">
           <svg className="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5" stroke="currentColor" strokeWidth="1.33" /><path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.33" strokeLinecap="round" /></svg>
