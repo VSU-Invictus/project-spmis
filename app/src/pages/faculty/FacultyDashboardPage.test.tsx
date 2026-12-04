@@ -3,8 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { FacultyDashboardPage } from './FacultyDashboardPage';
 import { SessionProvider, useSession, type FacultyProfile } from '../../context/SessionContext';
 import { ThemeProvider } from '../../context/ThemeContext';
@@ -106,5 +107,43 @@ describe('FacultyDashboardPage', () => {
     expect(hookCalls.reviewQueries.length).toBeGreaterThan(0);
     expect(hookCalls.reviewQueries.every((query) => !query.enabled)).toBe(true);
     expect(screen.queryByRole('heading', { name: 'Recent active reviews' })).not.toBeInTheDocument();
+  });
+
+  it('navigates directly to /faculty/students?register=true when clicking the Register Student header button (#303)', async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient();
+    function LocationSpy() {
+      const location = useLocation();
+      return <div data-testid="students-destination">{`${location.pathname}${location.search}`}</div>;
+    }
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <ProfileBootstrapper profile={activeProfile}>
+            <ThemeProvider>
+              <MemoryRouter initialEntries={['/faculty/dashboard']}>
+                <Routes>
+                  <Route path="/faculty/dashboard" element={<FacultyDashboardPage />} />
+                  <Route path="/faculty/students" element={<LocationSpy />} />
+                </Routes>
+              </MemoryRouter>
+            </ThemeProvider>
+          </ProfileBootstrapper>
+        </SessionProvider>
+      </QueryClientProvider>,
+    );
+
+    const registerButton = await screen.findByRole('button', { name: /Register Student/i });
+    expect(registerButton).toBeInTheDocument();
+    expect(
+      screen.getByText(/Propose or register a new student for administrator approval\./i),
+    ).toBeInTheDocument();
+
+    await user.click(registerButton);
+
+    expect(await screen.findByTestId('students-destination')).toHaveTextContent(
+      '/faculty/students?register=true',
+    );
   });
 });
