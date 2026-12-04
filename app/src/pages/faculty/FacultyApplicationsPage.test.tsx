@@ -123,4 +123,18 @@ describe('FacultyApplicationsPage (#195)', () => {
     expect(await screen.findByText(/No matching applications/i)).toBeInTheDocument();
     expect(screen.getByText(/Try another search or status filter\./i)).toBeInTheDocument();
   });
+
+  it('opens the student registration modal directly from the Register Student header button (#303)', async () => {
+    const user = userEvent.setup();
+    renderApplicationsPage();
+
+    const registerButton = await screen.findByRole('button', { name: /Register Student/i });
+    expect(registerButton).toBeInTheDocument();
+
+    await user.click(registerButton);
+
+    expect(await screen.findByRole('heading', { name: /Register a student/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Student ID number/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Submit application/i })).toBeInTheDocument();
+  });
 });
