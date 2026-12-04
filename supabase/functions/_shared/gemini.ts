@@ -102,12 +102,26 @@ export async function embedText(text: string): Promise<string> {
 
 export async function generateAnswer(prompt: string): Promise<string> {
   const model = generationModel();
-  const result = await geminiRequest(`models/${model}:generateContent`, {
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.2 },
-  });
-  const candidates = result.candidates as Array<{ content?: { parts?: Array<{ text?: unknown }> } }> | undefined;
-  const answer = candidates?.[0]?.content?.parts?.map((part) => part.text).filter((text): text is string => typeof text === 'string').join('');
-  if (!answer) throw new FunctionError(502, 'AI_PROVIDER_ERROR', 'The AI provider returned an empty response.');
-  return answer;
+  const generationConfig: Record<string, unknown> = { temperature: 0.2 };
+  if (model.startsWith('gemini-2.5-flash')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const result = await geminiRequest(`models/${model}:generateContent`, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig,
+    });
+    const candidates = result.candidates as Array<{ content?: { parts?: Array<{ text?: unknown }> } }> | undefined;
+    const answer = candidates?.[0]?.content?.parts
+      ?.map((part) => part.text)
+      .filter((text): text is string => typeof text === 'string')
+      .join('');
+    if (answer) return answer;
+    if (attempt === 0) {
+      await sleep(retryBaseMs());
+    }
+  }
+
+  throw new FunctionError(502, 'AI_PROVIDER_ERROR', 'The AI provider returned an empty response.');
 }

@@ -232,6 +232,42 @@ Deno.test('geminiRequest aborts after bounded timeout and returns 504 AI_PROVIDE
   }
 });
 
+Deno.test('generateAnswer disables thinking overhead on gemini-2.5-flash and retries once on an empty candidate', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    model: Deno.env.get('GEMINI_GENERATION_MODEL'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.delete('GEMINI_GENERATION_MODEL');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  let capturedBody: Record<string, unknown> | undefined;
+  globalThis.fetch = (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (calls === 1) {
+      return Promise.resolve(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'First-attempt answer' }] } }],
+    }), { status: 200 }));
+  };
+  try {
+    assertEquals(await generateAnswer('prompt'), 'First-attempt answer');
+    assertEquals(calls, 2);
+    assertEquals(
+      (capturedBody?.generationConfig as { thinkingConfig?: { thinkingBudget?: number } })?.thinkingConfig?.thinkingBudget,
+      0,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.model === undefined) Deno.env.delete('GEMINI_GENERATION_MODEL'); else Deno.env.set('GEMINI_GENERATION_MODEL', saved.model);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
+  }
+});
+
 Deno.test('geminiRequest sends API key in x-goog-api-key header and omits raw provider details on 502', async () => {
   const originalApiKey = Deno.env.get('GEMINI_API_KEY');
   Deno.env.set('GEMINI_API_KEY', 'secret-header-key');
@@ -340,6 +376,42 @@ Deno.test('geminiRequest aborts after bounded timeout and returns 504 AI_PROVIDE
     if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
     if (saved.timeout === undefined) Deno.env.delete('GEMINI_REQUEST_TIMEOUT_MS'); else Deno.env.set('GEMINI_REQUEST_TIMEOUT_MS', saved.timeout);
     if (saved.retries === undefined) Deno.env.delete('GEMINI_MAX_RETRIES'); else Deno.env.set('GEMINI_MAX_RETRIES', saved.retries);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
+  }
+});
+
+Deno.test('generateAnswer disables thinking overhead on gemini-2.5-flash and retries once on an empty candidate', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    model: Deno.env.get('GEMINI_GENERATION_MODEL'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.delete('GEMINI_GENERATION_MODEL');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  let capturedBody: Record<string, unknown> | undefined;
+  globalThis.fetch = (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    capturedBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
+    if (calls === 1) {
+      return Promise.resolve(new Response(JSON.stringify({ candidates: [] }), { status: 200 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'First-attempt answer' }] } }],
+    }), { status: 200 }));
+  };
+  try {
+    assertEquals(await generateAnswer('prompt'), 'First-attempt answer');
+    assertEquals(calls, 2);
+    assertEquals(
+      (capturedBody?.generationConfig as { thinkingConfig?: { thinkingBudget?: number } })?.thinkingConfig?.thinkingBudget,
+      0,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.model === undefined) Deno.env.delete('GEMINI_GENERATION_MODEL'); else Deno.env.set('GEMINI_GENERATION_MODEL', saved.model);
     if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
   }
 });
