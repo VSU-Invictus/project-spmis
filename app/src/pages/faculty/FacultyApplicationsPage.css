@@ -4,6 +4,14 @@
   flex-direction: column;
 }
 
+.faculty-applications .header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
 .faculty-applications .header h1 {
   font-family: var(--font-sans) !important;
   font-size: 30px !important;
