@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { AppShell } from '../../components/navigation/AppShell';
 import {
   Badge,
+  Button,
   EmptyState,
   Skeleton,
   useMinimumLoadingDuration,
@@ -26,6 +27,7 @@ function ReviewCardSkeleton() {
 }
 
 export function FacultyDashboardPage() {
+  const navigate = useNavigate();
   const { profile } = useSession();
   const isActiveFaculty = profile?.role === 'faculty' && profile?.status === 'active';
   const {
@@ -89,6 +91,13 @@ export function FacultyDashboardPage() {
               Your reviews, student research, and application updates in one place.
             </p>
           </div>
+          <Button
+            id="dashboard-register-student-btn"
+            variant="add"
+            onClick={() => navigate('/faculty/students?register=true')}
+          >
+            Register Student
+          </Button>
         </div>
 
         {/* Dashboard statistics */}
