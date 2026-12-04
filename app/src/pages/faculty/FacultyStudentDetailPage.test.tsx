@@ -167,7 +167,9 @@ describe('FacultyStudentDetailPage (#155)', () => {
     const peerCard = await screen.findByTestId('review-card-peer-review-2');
 
     expect(within(ownedCard).getByRole('button', { name: /review options/i })).toBeInTheDocument();
+    expect(within(ownedCard).getByRole('button', { name: 'Hide review' })).toBeVisible();
     expect(within(peerCard).queryByRole('button', { name: /review options/i })).not.toBeInTheDocument();
+    expect(within(peerCard).queryByRole('button', { name: /hide review/i })).not.toBeInTheDocument();
   });
 
   it('hides Edit, Hide/Unhide, Delete, and Write review controls when viewed by an admin', async () => {
@@ -183,6 +185,7 @@ describe('FacultyStudentDetailPage (#155)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /write review/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /review options/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /hide review/i })).not.toBeInTheDocument();
   });
 
   it('validates empty and >500-word reviews inline, and creates a formatted review with tag autocomplete', async () => {
@@ -284,15 +287,13 @@ describe('FacultyStudentDetailPage (#155)', () => {
     const reviewCard = await screen.findByTestId('review-card-67015de8-1ce8-4ac4-8634-384bf5fb3821');
 
     // 1. Hide review
-    await user.click(within(reviewCard).getByRole('button', { name: /review options/i }));
-    await user.click(within(reviewCard).getByRole('menuitem', { name: /^hide$/i }));
+    await user.click(within(reviewCard).getByRole('button', { name: 'Hide review' }));
 
     expect(await within(reviewCard).findByText('Hidden · Only you')).toBeInTheDocument();
     expect(await screen.findByText(/Review hidden from public roster/i)).toBeInTheDocument();
 
     // 2. Unhide review
-    await user.click(within(reviewCard).getByRole('button', { name: /review options/i }));
-    await user.click(within(reviewCard).getByRole('menuitem', { name: /^unhide$/i }));
+    await user.click(within(reviewCard).getByRole('button', { name: 'Unhide review' }));
 
     expect(await within(reviewCard).findByText('Active')).toBeInTheDocument();
     expect(await screen.findByText(/Review restored to active view/i)).toBeInTheDocument();
@@ -304,6 +305,7 @@ describe('FacultyStudentDetailPage (#155)', () => {
     const confirmDialog = await screen.findByRole('dialog');
     expect(confirmDialog.querySelector('.ui-modal-card.delete-review-modal')).not.toBeNull();
     expect(within(confirmDialog).getByText(/Confirm Delete Decision/i)).toBeInTheDocument();
+    expect(reviewCard).toBeInTheDocument();
 
     await user.click(within(confirmDialog).getByRole('button', { name: /confirm delete/i }));
 
@@ -371,8 +373,7 @@ describe('FacultyStudentDetailPage (#155)', () => {
 
     // 2. Server-side 409 on setReviewStatus
     const reviewCard = await screen.findByTestId('review-card-67015de8-1ce8-4ac4-8634-384bf5fb3821');
-    await user.click(within(reviewCard).getByRole('button', { name: /review options/i }));
-    await user.click(within(reviewCard).getByRole('menuitem', { name: /^hide$/i }));
+    await user.click(within(reviewCard).getByRole('button', { name: 'Hide review' }));
 
     expect(await screen.findByText('REVIEW_STATUS_CONFLICT')).toBeInTheDocument();
     expect(screen.getByText(/Refresh the student page and try again/i)).toBeInTheDocument();
@@ -514,11 +515,10 @@ describe('FacultyStudentDetailPage (#155)', () => {
     await user.click(within(ownedCard).getByRole('button', { name: /review options/i }));
 
     const editItem = within(ownedCard).getByRole('menuitem', { name: /^edit$/i });
-    const hideItem = within(ownedCard).getByRole('menuitem', { name: /^hide$/i });
     const deleteItem = within(ownedCard).getByRole('menuitem', { name: /^delete$/i });
     expect(editItem).toHaveClass('ui-kebab-item--primary');
     expect(editItem.querySelector('svg')).not.toBeNull();
-    expect(hideItem.querySelector('svg')).not.toBeNull();
+    expect(within(ownedCard).queryByRole('menuitem', { name: /hide/i })).not.toBeInTheDocument();
     expect(deleteItem).toHaveClass('ui-kebab-item--danger');
     expect(deleteItem.querySelector('svg')).not.toBeNull();
 

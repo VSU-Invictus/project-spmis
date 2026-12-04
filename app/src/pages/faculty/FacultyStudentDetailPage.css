@@ -1,5 +1,30 @@
 /* Scoped Student Detail overrides aligning React primitives with student-detail mockup (#186) */
 
+.review .review-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.review .review-header-right {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.review-header-right > :is(.review-visibility-button, .ui-badge) {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 420px) {
+  #reviews > .review {
+    padding-inline: 12px !important;
+  }
+}
+
 .ui-kebab-item--primary {
   color: var(--primary, #D97251);
 }

@@ -85,6 +85,7 @@ interface Revision {
 
 interface BackendState {
   faculty: Profile;
+  peerFaculty: Profile;
   admin: Profile;
   applications: Application[];
   students: Student[];
@@ -119,16 +120,24 @@ const PROGRAMS = [{
 }];
 
 function createState(): BackendState {
+  const faculty: Profile = {
+    id: randomUUID(),
+    email: 'faculty.e2e@example.test',
+    full_name: 'E2E Faculty Reviewer',
+    department_id: DEPARTMENT_ID,
+    role: 'faculty',
+    status: 'active',
+    created_at: TIMESTAMP,
+    updated_at: TIMESTAMP,
+  };
+
   return {
-    faculty: {
+    faculty,
+    peerFaculty: {
+      ...faculty,
       id: randomUUID(),
-      email: 'faculty.e2e@example.test',
-      full_name: 'E2E Faculty Reviewer',
-      department_id: DEPARTMENT_ID,
-      role: 'faculty',
-      status: 'active',
-      created_at: TIMESTAMP,
-      updated_at: TIMESTAMP,
+      email: 'peer.e2e@example.test',
+      full_name: 'E2E Faculty Peer',
     },
     admin: {
       id: randomUUID(),
@@ -183,7 +192,7 @@ function getCaller(authHeader: string | undefined, state: BackendState): Profile
       Buffer.from(token[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'),
     ) as { sub?: string };
 
-    return [state.faculty, state.admin].find((profile) => profile.id === payload.sub) ?? null;
+    return [state.faculty, state.peerFaculty, state.admin].find((profile) => profile.id === payload.sub) ?? null;
   } catch {
     return null;
   }
@@ -246,7 +255,7 @@ async function installApiRoutes(page: Page, state: BackendState): Promise<void> 
         email?: string;
         password?: string;
       };
-      const profile = [state.faculty, state.admin].find(
+      const profile = [state.faculty, state.peerFaculty, state.admin].find(
         (candidate) =>
           candidate.email === String(body.email ?? '').trim().toLowerCase(),
       );
@@ -309,7 +318,7 @@ async function installApiRoutes(page: Page, state: BackendState): Promise<void> 
 
     if (pathname === '/rest/v1/faculty_profiles' && method === 'GET') {
       const idFilter = url.searchParams.get('id');
-      const profiles = [state.faculty, state.admin].filter(
+      const profiles = [state.faculty, state.peerFaculty, state.admin].filter(
         (profile) => !idFilter?.startsWith('eq.') || profile.id === idFilter.slice(3),
       );
       await json(200, profiles, {
@@ -547,12 +556,12 @@ async function installApiRoutes(page: Page, state: BackendState): Promise<void> 
       }
 
       const body = (request.postDataJSON() ?? {}) as { action?: string };
-      if (body.action !== 'hide') {
+      if (body.action !== 'hide' && body.action !== 'unhide') {
         await json(422, { code: 'VALIDATION_ERROR', message: 'Invalid review action.' });
         return;
       }
 
-      review.status = 'hidden';
+      review.status = body.action === 'hide' ? 'hidden' : 'active';
       review.updated_at = new Date().toISOString();
       await json(200, { id: review.id, status: review.status });
       return;
@@ -620,7 +629,7 @@ async function signInAs(page: Page, email: string): Promise<void> {
   await signIn(page, email);
 }
 
-test('faculty can register a student, get admin approval, and create, edit, and hide a review', async ({ page }) => {
+test('faculty can register a student, get admin approval, and create, edit, hide, and unhide a review', async ({ page }) => {
   const state = createState();
   await installApiRoutes(page, state);
 
@@ -739,12 +748,31 @@ test('faculty can register a student, get admin approval, and create, edit, and 
   await history.locator('summary').click();
   await expect(history).toContainText(reviewText);
 
-  await reviewCard.getByRole('button', { name: 'Review options' }).click();
+  const profilePath = `/faculty/students/${createdReview.student_id}`;
+  const hideButton = reviewCard.getByRole('button', { name: 'Hide review', exact: true });
+  const unhideButton = reviewCard.getByRole('button', { name: 'Unhide review', exact: true });
+  const optionsButton = reviewCard.getByRole('button', { name: 'Review options' });
+
+  await page.setViewportSize({ width: 375, height: 812 });
+  await hideButton.scrollIntoViewIfNeeded();
+  await expect(hideButton).toBeInViewport({ ratio: 0.99 });
+  await expect(optionsButton).toBeInViewport({ ratio: 0.99 });
+  const controlsFit = await reviewCard.evaluate((card) => {
+    const bounds = card.getBoundingClientRect();
+    return Array.from(card.querySelectorAll('.review-header-right button:not([role="menuitem"])')).every((button) => {
+      const control = button.getBoundingClientRect();
+      return control.left >= bounds.left && control.right <= bounds.right;
+    });
+  });
+  expect(controlsFit).toBe(true);
+
+  await optionsButton.press('Shift+Tab');
+  await expect(hideButton).toBeFocused();
   const hideResponsePromise = page.waitForResponse((response) =>
     new URL(response.url()).pathname === `/functions/v1/reviews/${createdReview.id}/status` &&
     response.request().method() === 'POST',
   );
-  await reviewCard.getByRole('menuitem', { name: 'Hide' }).click();
+  await page.keyboard.press('Enter');
 
   const hideResponse = await hideResponsePromise;
   expect(hideResponse.status()).toBe(200);
@@ -755,4 +783,21 @@ test('faculty can register a student, get admin approval, and create, edit, and 
   await expect(reviewCard).toContainText('Hidden · Only you');
   await expect(page.getByText('Review hidden from public roster.')).toBeVisible();
   await expect(page.locator('[data-student-tags]')).not.toContainText(tag);
+
+  await page.reload();
+  await expect(reviewCard).toContainText('Hidden · Only you');
+  await expect(unhideButton).toBeVisible();
+
+  await signInAs(page, state.peerFaculty.email);
+  await page.goto(profilePath);
+  await expect(page.getByText('No visible reviews yet. Be the first to write one.')).toBeVisible();
+  await expect(reviewCard).toHaveCount(0);
+
+  await signInAs(page, state.faculty.email);
+  await page.goto(profilePath);
+  await unhideButton.click();
+  await expect(reviewCard).toContainText('Active');
+  await page.reload();
+  await expect(hideButton).toBeVisible();
+  await expect(reviewCard).toContainText(updatedReviewText);
 });
