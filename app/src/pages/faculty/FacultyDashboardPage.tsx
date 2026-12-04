@@ -131,7 +131,7 @@ export function FacultyDashboardPage() {
             </Link>
             <Link to="/faculty/students?register=true" className="quick-link-item ui-card-interactive">
               <h3>Register a student <span className="arrow" aria-hidden="true">&rarr;</span></h3>
-              <p>Submit a registration application.</p>
+              <p>Propose or register a new student for administrator approval.</p>
             </Link>
           </div>
         </section>
