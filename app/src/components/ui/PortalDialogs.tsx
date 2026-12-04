@@ -220,15 +220,23 @@ export function FacultyProposalDialog({
     const dialog = dialogRef.current;
     if (!dialog) return;
     if (open) {
-      if (!dialog.open && typeof dialog.showModal === 'function') {
-        try {
-          dialog.showModal();
-        } catch {
+      if (!dialog.open) {
+        if (typeof dialog.showModal === 'function') {
+          try {
+            dialog.showModal();
+          } catch {
+            dialog.setAttribute('open', '');
+          }
+        } else {
           dialog.setAttribute('open', '');
         }
       }
-    } else if (dialog.open && typeof dialog.close === 'function') {
-      dialog.close();
+    } else if (dialog.open) {
+      if (typeof dialog.close === 'function') {
+        dialog.close();
+      } else {
+        dialog.removeAttribute('open');
+      }
     }
   }, [open]);
 
