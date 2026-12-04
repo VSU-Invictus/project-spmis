@@ -8,7 +8,7 @@ const NAME_LIMIT = 200;
 function onboardingErrorMessage(error: Error): string {
   if (error instanceof ApiRequestError) {
     if (error.status === 409) return 'A faculty profile already exists for this account. Reload the page to see its status.';
-    if (error.status === 403) return 'A verified Google account is required to complete faculty registration.';
+    if (error.status === 403) return 'A verified account is required to complete faculty registration.';
     if (error.status === 422) return error.message || 'The faculty name or department is invalid.';
   }
   return error.message || 'Faculty registration could not be completed. Try again.';

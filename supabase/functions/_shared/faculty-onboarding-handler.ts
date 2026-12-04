@@ -29,7 +29,7 @@ export function createFacultyOnboardingHandler(dependencies: OnboardingDependenc
       if (request.method === 'GET') {
         const { data, error } = await dependencies.listDepartments(id);
         if (error?.code === '42501') {
-          throw new FunctionError(403, 'FORBIDDEN', 'A verified Google account is required for faculty onboarding.');
+          throw new FunctionError(403, 'FORBIDDEN', 'A verified account is required for faculty onboarding.');
         }
         if (error || !data) {
           throw new FunctionError(500, 'DATABASE_ERROR', 'Onboarding department choices could not be loaded.');
@@ -48,7 +48,7 @@ export function createFacultyOnboardingHandler(dependencies: OnboardingDependenc
         throw new FunctionError(409, 'CONFLICT', 'A faculty profile already exists for this account.');
       }
       if (error?.code === '42501') {
-        throw new FunctionError(403, 'FORBIDDEN', 'A verified Google account is required for faculty onboarding.');
+        throw new FunctionError(403, 'FORBIDDEN', 'A verified account is required for faculty onboarding.');
       }
       if (error && ['23514', '22023', '22P02', '23502'].includes(error.code ?? '')) {
         throw new FunctionError(422, 'VALIDATION_ERROR', 'The faculty name or department is invalid.');
