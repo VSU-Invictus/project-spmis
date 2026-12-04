@@ -156,6 +156,82 @@ Deno.test('embedText rejects mocked Gemini invalid embedding values', async () =
   }
 });
 
+Deno.test('geminiRequest retries transient 503 errors with backoff and succeeds', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    retries: Deno.env.get('GEMINI_MAX_RETRIES'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.set('GEMINI_MAX_RETRIES', '2');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  globalThis.fetch = () => {
+    calls += 1;
+    if (calls === 1) {
+      return Promise.resolve(new Response('upstream overloaded', { status: 503 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Recovered answer' }] } }],
+    }), { status: 200 }));
+  };
+  try {
+    assertEquals(await generateAnswer('prompt'), 'Recovered answer');
+    assertEquals(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.retries === undefined) Deno.env.delete('GEMINI_MAX_RETRIES'); else Deno.env.set('GEMINI_MAX_RETRIES', saved.retries);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
+  }
+});
+
+Deno.test('geminiRequest aborts after bounded timeout and returns 504 AI_PROVIDER_TIMEOUT', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    timeout: Deno.env.get('GEMINI_REQUEST_TIMEOUT_MS'),
+    retries: Deno.env.get('GEMINI_MAX_RETRIES'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.set('GEMINI_REQUEST_TIMEOUT_MS', '20');
+  Deno.env.set('GEMINI_MAX_RETRIES', '1');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  globalThis.fetch = (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('The operation was aborted.', 'AbortError'));
+      });
+    });
+  };
+  try {
+    let error: unknown;
+    try {
+      await generateAnswer('slow prompt');
+    } catch (caught) {
+      error = caught;
+    }
+    assertEquals(calls, 2);
+    assertEquals(error instanceof FunctionError, true);
+    const response = errorResponse(error);
+    assertEquals(response.status, 504);
+    assertEquals(await response.json(), {
+      code: 'AI_PROVIDER_TIMEOUT',
+      message: 'The AI provider request timed out.',
+      details: null,
+      hint: 'Wait a moment and retry your prompt.',
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.timeout === undefined) Deno.env.delete('GEMINI_REQUEST_TIMEOUT_MS'); else Deno.env.set('GEMINI_REQUEST_TIMEOUT_MS', saved.timeout);
+    if (saved.retries === undefined) Deno.env.delete('GEMINI_MAX_RETRIES'); else Deno.env.set('GEMINI_MAX_RETRIES', saved.retries);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
+  }
+});
+
 Deno.test('geminiRequest sends API key in x-goog-api-key header and omits raw provider details on 502', async () => {
   const originalApiKey = Deno.env.get('GEMINI_API_KEY');
   Deno.env.set('GEMINI_API_KEY', 'secret-header-key');
@@ -189,5 +265,81 @@ Deno.test('geminiRequest sends API key in x-goog-api-key header and omits raw pr
     globalThis.fetch = originalFetch;
     if (originalApiKey === undefined) Deno.env.delete('GEMINI_API_KEY');
     else Deno.env.set('GEMINI_API_KEY', originalApiKey);
+  }
+});
+
+Deno.test('geminiRequest retries transient 503 errors with backoff and succeeds', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    retries: Deno.env.get('GEMINI_MAX_RETRIES'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.set('GEMINI_MAX_RETRIES', '2');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  globalThis.fetch = () => {
+    calls += 1;
+    if (calls === 1) {
+      return Promise.resolve(new Response('upstream overloaded', { status: 503 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({
+      candidates: [{ content: { parts: [{ text: 'Recovered answer' }] } }],
+    }), { status: 200 }));
+  };
+  try {
+    assertEquals(await generateAnswer('prompt'), 'Recovered answer');
+    assertEquals(calls, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.retries === undefined) Deno.env.delete('GEMINI_MAX_RETRIES'); else Deno.env.set('GEMINI_MAX_RETRIES', saved.retries);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
+  }
+});
+
+Deno.test('geminiRequest aborts after bounded timeout and returns 504 AI_PROVIDER_TIMEOUT', async () => {
+  const saved = {
+    key: Deno.env.get('GEMINI_API_KEY'),
+    timeout: Deno.env.get('GEMINI_REQUEST_TIMEOUT_MS'),
+    retries: Deno.env.get('GEMINI_MAX_RETRIES'),
+    base: Deno.env.get('GEMINI_RETRY_BASE_MS'),
+  };
+  Deno.env.set('GEMINI_API_KEY', 'test-key');
+  Deno.env.set('GEMINI_REQUEST_TIMEOUT_MS', '20');
+  Deno.env.set('GEMINI_MAX_RETRIES', '1');
+  Deno.env.set('GEMINI_RETRY_BASE_MS', '1');
+  let calls = 0;
+  globalThis.fetch = (_input: string | URL | Request, init?: RequestInit) => {
+    calls += 1;
+    return new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => {
+        reject(new DOMException('The operation was aborted.', 'AbortError'));
+      });
+    });
+  };
+  try {
+    let error: unknown;
+    try {
+      await generateAnswer('slow prompt');
+    } catch (caught) {
+      error = caught;
+    }
+    assertEquals(calls, 2);
+    assertEquals(error instanceof FunctionError, true);
+    const response = errorResponse(error);
+    assertEquals(response.status, 504);
+    assertEquals(await response.json(), {
+      code: 'AI_PROVIDER_TIMEOUT',
+      message: 'The AI provider request timed out.',
+      details: null,
+      hint: 'Wait a moment and retry your prompt.',
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (saved.key === undefined) Deno.env.delete('GEMINI_API_KEY'); else Deno.env.set('GEMINI_API_KEY', saved.key);
+    if (saved.timeout === undefined) Deno.env.delete('GEMINI_REQUEST_TIMEOUT_MS'); else Deno.env.set('GEMINI_REQUEST_TIMEOUT_MS', saved.timeout);
+    if (saved.retries === undefined) Deno.env.delete('GEMINI_MAX_RETRIES'); else Deno.env.set('GEMINI_MAX_RETRIES', saved.retries);
+    if (saved.base === undefined) Deno.env.delete('GEMINI_RETRY_BASE_MS'); else Deno.env.set('GEMINI_RETRY_BASE_MS', saved.base);
   }
 });

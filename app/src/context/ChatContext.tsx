@@ -214,6 +214,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         });
         return;
       }
+      if (err.code === 'AI_PROVIDER_TIMEOUT' || err.status === 504) {
+        dispatch({
+          type: 'SEND_FAILED',
+          payload: {
+            code: err.code || 'AI_PROVIDER_TIMEOUT',
+            message: 'The AI Chat Assistant timed out while generating a response.',
+            hint: err.hint ?? 'The AI service is taking longer than expected. Wait a moment and click Retry Prompt.',
+          },
+        });
+        return;
+      }
       if (err.code === 'AI_PROVIDER_ERROR' || err.status === 502) {
         dispatch({
           type: 'SEND_FAILED',
