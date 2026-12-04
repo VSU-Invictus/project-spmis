@@ -233,3 +233,11 @@ html:not(.dark) #roster-results .ui-badge--neutral {
   border: 1px solid rgba(0, 0, 0, 0.12) !important;
   color: #706B65 !important;
 }
+
+.faculty-students-empty-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
