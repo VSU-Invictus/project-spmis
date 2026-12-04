@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { AppShell } from '../../components/navigation/AppShell';
 import {
   Badge,
@@ -49,6 +49,7 @@ export function sanitizeVisibleReviewTags(tags?: string[] | null): string[] {
 
 export function FacultyStudentsPage() {
   const { profile } = useSession();
+  const [, setSearchParams] = useSearchParams();
   const isActiveFaculty = profile?.role === 'faculty' && profile?.status === 'active';
 
   const [searchTerm, setSearchTerm] = useState('');
@@ -147,6 +148,14 @@ export function FacultyStudentsPage() {
     setSelectedTag('');
     setSelectedOwner('');
     setPage(1);
+  };
+
+  const handleOpenRegistration = () => {
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set('register', 'true');
+      return next;
+    });
   };
 
   const hasActiveFilters = Boolean(
@@ -350,19 +359,28 @@ export function FacultyStudentsPage() {
               title={hasActiveFilters ? 'No matching students' : 'No students yet'}
               description={
                 hasActiveFilters
-                  ? 'Try another review keyword or clear your filters.'
-                  : 'Student records will appear here when they are added.'
+                  ? 'Try another review keyword, clear your filters, or register a new student.'
+                  : 'Student records will appear here when they are added, or you can register a new student.'
               }
               action={
-                hasActiveFilters ? (
+                <div className="faculty-students-empty-actions">
+                  {hasActiveFilters && (
+                    <Button
+                      id="empty-clear"
+                      variant="outline"
+                      onClick={handleResetFilters}
+                    >
+                      Clear filters
+                    </Button>
+                  )}
                   <Button
-                    id="empty-clear"
-                    variant="outline"
-                    onClick={handleResetFilters}
+                    id="empty-register-student"
+                    variant="add"
+                    onClick={handleOpenRegistration}
                   >
-                    Clear filters
+                    Register Student
                   </Button>
-                ) : undefined
+                </div>
               }
             />
           ) : (
