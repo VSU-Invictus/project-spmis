@@ -214,6 +214,17 @@ export function ChatProvider({ children }: { children: React.ReactNode }) {
         });
         return;
       }
+      if (err.code === 'AI_PROVIDER_ERROR' || err.status === 502) {
+        dispatch({
+          type: 'SEND_FAILED',
+          payload: {
+            code: err.code || 'AI_PROVIDER_ERROR',
+            message: 'The AI Chat Assistant could not complete your request right now.',
+            hint: err.hint ?? 'This is usually a temporary AI service issue. Wait a moment and click Retry Prompt.',
+          },
+        });
+        return;
+      }
       dispatch({
         type: 'SEND_FAILED',
         payload: {

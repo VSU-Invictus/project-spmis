@@ -2,7 +2,7 @@ import { FunctionError } from './errors.ts';
 
 const apiKey = () => Deno.env.get('GEMINI_API_KEY');
 const embeddingModel = () => Deno.env.get('GEMINI_EMBEDDING_MODEL') || 'gemini-embedding-001';
-const generationModel = () => Deno.env.get('GEMINI_GENERATION_MODEL') || 'gemini-3.1-flash-lite';
+const generationModel = () => Deno.env.get('GEMINI_GENERATION_MODEL') || 'gemini-2.5-flash';
 const EMBEDDING_DIMENSIONS = 768;
 
 async function geminiRequest(path: string, body: unknown): Promise<Record<string, unknown>> {

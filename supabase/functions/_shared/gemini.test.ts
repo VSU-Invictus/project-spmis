@@ -25,7 +25,7 @@ Deno.test('Gemini generation default and model overrides use the configured endp
     Deno.env.set('GEMINI_EMBEDDING_MODEL', 'test-embedding-model');
     await embedText('Synthetic review');
     assertEquals(urls, [
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent',
+      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent',
       'https://generativelanguage.googleapis.com/v1beta/models/test-generation-model:generateContent',
       'https://generativelanguage.googleapis.com/v1beta/models/test-embedding-model:embedContent',
     ]);
