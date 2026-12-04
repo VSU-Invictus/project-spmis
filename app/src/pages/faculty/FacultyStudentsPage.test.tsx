@@ -196,4 +196,24 @@ describe('FacultyStudentsPage (#156 & #188)', () => {
       expect(screen.queryByText('Juan Dela Cruz')).not.toBeInTheDocument();
     });
   });
+
+  it('lets faculty open the student registration modal from the empty state when a searched student is not found (#303)', async () => {
+    const user = userEvent.setup();
+    renderStudentsPage('faculty', 'active');
+
+    expect(await screen.findByText('Maria Santos')).toBeInTheDocument();
+
+    const searchInput = screen.getByPlaceholderText(/Search by student name or keyword/i);
+    await user.type(searchInput, 'UnregisteredStudent999');
+
+    const emptyHeading = await screen.findByText(/No matching students/i);
+    const emptyState = emptyHeading.closest('.ui-empty-state') as HTMLElement;
+    expect(emptyState).toBeInTheDocument();
+
+    const emptyRegisterBtn = within(emptyState).getByRole('button', { name: /Register Student/i });
+    await user.click(emptyRegisterBtn);
+
+    expect(await screen.findByRole('heading', { name: /Register a student/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Student ID number/i)).toBeInTheDocument();
+  });
 });
