@@ -18,7 +18,6 @@ it('limits browser mocks to the local API origin and relevant operations', async
   for (const request of [
     new Request('https://example.test/rest/v1/rpc/search_students'),
     new Request(origin + '/rest/v1/programs'),
-    new Request(origin + '/rest/v1/departments'),
     new Request(origin + '/rest/v1/audit_log_entries'),
     new Request(origin + studentQueue + '?type=eq.faculty_account&status=eq.pending'),
     post(studentQueue, { type: 'program_proposal' }),
@@ -26,6 +25,9 @@ it('limits browser mocks to the local API origin and relevant operations', async
   ]) {
     expect(await isRosterMockRequest(request, origin), request.url).toBe(false);
   }
+
+  expect(await isRosterMockRequest(new Request(origin + '/rest/v1/departments'), origin)).toBe(true);
+  expect(isReviewMockRequest(post('/functions/v1/chat', { message: 'leadership' }), origin)).toBe(true);
 });
 
 it('uses the counted roster handlers and shares state for Student detail and deletion', async () => {

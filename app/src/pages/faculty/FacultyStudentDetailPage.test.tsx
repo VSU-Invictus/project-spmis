@@ -3,7 +3,7 @@ import { useEffect, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { server } from '../../mocks/server';
@@ -18,6 +18,7 @@ import { queryKeys } from '../../hooks/queryKeys';
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
 });
 
 const studentId = '45b54332-e470-4c21-a839-7428c4f6bf42';
@@ -97,6 +98,129 @@ function renderStudentDetailPage(
 }
 
 describe('FacultyStudentDetailPage (#155)', () => {
+
+  it.each(['', '/new-review'])('blocks invalid student links on the profile route%s', async (suffix) => {
+    const profileRequest = vi.fn(() => HttpResponse.json(null));
+    const reviewsRequest = vi.fn(() => HttpResponse.json([]));
+    server.use(
+      http.get('*/rest/v1/rpc/get_student_by_id', profileRequest),
+      http.get('*/rest/v1/review_details', reviewsRequest)
+    );
+
+    renderStudentDetailPage(undefined, `/faculty/students/24-1-00001${suffix}`);
+
+    expect(await screen.findByRole('heading', { name: 'Invalid student link' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /back to students/i })).toHaveAttribute('href', '/faculty/students');
+    expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+    expect(profileRequest).not.toHaveBeenCalled();
+    expect(reviewsRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows an unavailable state when the profile lookup returns null', async () => {
+    server.use(http.get('*/rest/v1/rpc/get_student_by_id', () => HttpResponse.json(null)));
+
+    renderStudentDetailPage();
+
+    expect(await screen.findByRole('heading', { name: 'Student unavailable' })).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry profile' })).not.toBeInTheDocument();
+  });
+
+  it.each(['', '/new-review'])('shows a readable profile error without automatic retries on the profile route%s', async (suffix) => {
+    let shouldFail = true;
+    const profileRequest = vi.fn(() => {
+      if (shouldFail) {
+        return HttpResponse.json({ message: 'database diagnostic' }, { status: 403 });
+      }
+    });
+    server.use(http.get('*/rest/v1/rpc/get_student_by_id', profileRequest));
+
+    renderStudentDetailPage(undefined, `/faculty/students/${studentId}${suffix}`);
+
+    const error = await screen.findByRole('alert');
+    expect(error).toHaveTextContent('Unable to load student profile');
+    expect(error).not.toHaveTextContent('database diagnostic');
+    expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+    expect(profileRequest).toHaveBeenCalledTimes(1);
+
+    shouldFail = false;
+    await userEvent.click(within(error).getByRole('button', { name: 'Retry profile' }));
+    await waitFor(() => expect(error).not.toBeInTheDocument());
+    expect(await screen.findByText('Maria Santos', { exact: !suffix })).toBeInTheDocument();
+    expect(profileRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('automatically retries a transient profile failure once', async () => {
+    const failOnce = vi.fn(() => HttpResponse.json({ message: 'Service unavailable' }, { status: 503 }));
+    server.use(http.get('*/rest/v1/rpc/get_student_by_id', failOnce, { once: true }));
+
+    renderStudentDetailPage();
+
+    expect(await screen.findByRole('status', { name: 'Loading student profile' })).toBeInTheDocument();
+    expect(await screen.findByText('Maria Santos', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(failOnce).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+  });
+
+  it('replaces the skeleton for a slow lookup and still shows the profile after it resolves', async () => {
+    let finishLookup!: () => void;
+    const pendingLookup = new Promise<void>((resolve) => { finishLookup = resolve; });
+    server.use(http.get('*/rest/v1/rpc/get_student_by_id', async () => {
+      await pendingLookup;
+    }, { once: true }));
+
+    renderStudentDetailPage();
+
+    try {
+      expect(await screen.findByRole('status', { name: 'Loading student profile' })).toBeInTheDocument();
+      expect(await screen.findByText('Student profile is taking longer than expected', {}, { timeout: 10000 }))
+        .toBeInTheDocument();
+      expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+    } finally {
+      finishLookup();
+    }
+    expect(await screen.findByText('Maria Santos')).toBeInTheDocument();
+  }, 12000);
+
+  it('shows connection feedback while a profile request is paused', async () => {
+    onlineManager.setOnline(false);
+    renderStudentDetailPage();
+
+    expect(await screen.findByText('Waiting for a connection')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading student profile' })).not.toBeInTheDocument();
+
+    onlineManager.setOnline(true);
+    expect(await screen.findByText('Maria Santos')).toBeInTheDocument();
+  });
+
+  it('keeps the profile visible while reviews load or fail', async () => {
+    let finishReviews!: () => void;
+    const pendingReviews = new Promise<void>((resolve) => { finishReviews = resolve; });
+    server.use(http.get('*/rest/v1/review_details', async () => {
+      await pendingReviews;
+      return HttpResponse.json({ message: 'review diagnostic' }, { status: 403 });
+    }));
+
+    renderStudentDetailPage();
+    const basicInfo = await screen.findByRole('region', { name: 'Basic Information' });
+    const reviews = screen.getByRole('region', { name: 'Student reviews' });
+
+    try {
+      expect(within(basicInfo).getByText('Maria Santos')).toBeInTheDocument();
+      expect(within(reviews).getByRole('status', { name: 'Loading reviews' })).toBeInTheDocument();
+      expect(screen.queryByText('No active reviews')).not.toBeInTheDocument();
+    } finally {
+      finishReviews();
+    }
+
+    const error = await within(reviews).findByRole('alert');
+    expect(error).toHaveTextContent('Unable to load reviews');
+    expect(error).not.toHaveTextContent('review diagnostic');
+    expect(basicInfo).toBeInTheDocument();
+    expect(screen.queryByText(/no visible reviews yet/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'AI Review Summary' })).not.toBeInTheDocument();
+  });
+
   it('renders student basic information, attributed reviews, attachment metadata, and edit history', async () => {
     renderStudentDetailPage();
 

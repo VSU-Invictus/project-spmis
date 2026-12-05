@@ -3,6 +3,7 @@ import { apiClient, request } from '../lib/api';
 import type { operations, components } from '../../../contract/generated/schema';
 import { queryKeys } from './queryKeys';
 import { waitForAuditLogMock } from '../mocks/browser';
+import { countedPage } from '../lib/api/countedPage';
 
 export type ListAuditLogsParams = operations['listAuditLogs']['parameters']['query'];
 export type AuditLogEntry = components['schemas']['AuditLogEntry'];
@@ -34,6 +35,34 @@ export function useAuditLogs(
       return (result ?? []) as AuditLogEntry[];
     },
     ...options,
+  });
+}
+
+export interface AuditLogPage {
+  entries: AuditLogEntry[];
+  total: number;
+}
+
+export function useAuditLogPage(limit: number, offset: number) {
+  const params = { limit, offset, order: 'created_at.desc,id.asc' } as const;
+  return useQuery({
+    queryKey: [...queryKeys.auditLogs(params), 'counted-page'],
+    queryFn: async (): Promise<AuditLogPage> => {
+      await waitForAuditLogMock();
+      let contentRange: string | null = null;
+      const entries = (await request<AuditLogEntry[]>(apiClient.GET('/rest/v1/audit_log_entries', {
+        params: { query: params, header: { Prefer: 'count=exact' } },
+      }).then(result => {
+        contentRange = result.response.headers.get('Content-Range');
+        return result;
+      }))) ?? [];
+      const page = await countedPage(entries, contentRange, offset, limit, async (pageOffset, pageLimit) =>
+        (await request(apiClient.GET('/rest/v1/audit_log_entries', {
+          params: { query: { order: params.order, offset: pageOffset, limit: pageLimit } },
+        }))) ?? [],
+      );
+      return { entries: page.records, total: page.total };
+    },
   });
 }
 

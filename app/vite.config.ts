@@ -1,4 +1,4 @@
-import { defineConfig, type Connect, type Plugin } from 'vitest/config';
+import { configDefaults, defineConfig, type Connect, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -54,8 +54,13 @@ function serveMockWorker(): Plugin {
 export default defineConfig({
   plugins: [react(), serveMockup(), serveMockWorker()],
   test: {
+    include: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'tests/**/*.{test,spec}.{ts,tsx,mjs}',
+    ],
     environment: 'node',
     setupFiles: ['./src/mocks/setupTests.ts'],
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     maxWorkers: 2,
     testTimeout: 15_000,
     hookTimeout: 20_000,

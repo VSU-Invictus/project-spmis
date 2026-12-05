@@ -31,7 +31,8 @@ Copyright © 2026 Jomari Joseph A. Barrera. All rights reserved. See [LICENSE.md
 
 SPMIS is an "intelligence network" among faculty: any faculty member, from any academic department, can contribute a review — free text plus optional tags — about a student they have taught, advised, coached, or otherwise worked with. Reviews are opinions grounded in a relationship, not verified facts, and every contributor is always visibly attributed; nothing in the system is ever anonymized. A contributor retains full, exclusive control over their own review's visibility (hide/unhide) and can delete it outright. Other faculty mine this information in two ways — structured filters, or an AI chatbot that can reason across the entire visible corpus — to inform decisions made *outside* the system about who to select, recommend, or vet for an activity. Activity/opportunity management itself is not part of this system.
 
-**Project repository:** [Repository URL](https://github.com/VSU-Invictus/project-spmis)
+**Project repository:** [Repository URL](https://github.com/VSU-Invictus/project-spmis)  
+**Live staging URL:** [https://project-spmis-two.vercel.app/](https://project-spmis-two.vercel.app/)
 
 Three roles are supported:
 - **Faculty Member** — self-registers, contributes/manages their own reviews, browses/filters/chats to research students, applies to register new students or propose new programs/departments.
@@ -45,7 +46,7 @@ Three roles are supported:
 | Role | Name | GitHub Username |
 |---|---|---|
 | Team Leader | Bandibas, Norman John N. | `@eNJay143` |
-| Frontend Lead, UI/UX | Arañez, Carl Roy F. | `@carlroyaranez` |
+| Frontend Lead, UI/UX | Arañez, Carl Roy F. | `@CaptainKaru` |
 | Frontend Dev, UI/UX | Asis, Monarch Renante G. | `@mrAsis1` |
 | Frontend Dev | Paloma, Nexus Francisco | `@NexusfPaloma` |
 | Frontend Dev | Vega, Geryme M. | `@gerymeee` |
@@ -71,7 +72,7 @@ Three roles are supported:
 | Styling | Tailwind CSS + shadcn/ui |
 | Backend | Supabase — PostgreSQL with Row Level Security, Auth; `pgvector` extension enabled for review-embedding retrieval |
 | Backend logic | Supabase Edge Functions (Deno) — every operation needing a secret, a privileged write, or multi-step orchestration |
-| Auth | Supabase Auth — Google OAuth only (any Google account; admin verification gates feature access) |
+| Auth | Supabase Auth — Google OAuth (primary self-registration), email/password sign-in, password recovery (`/signin?mode=reset`), and Admin faculty invitations (`inviteFaculty`); admin verification gates feature access |
 | AI (generation + embeddings) | Google Gemini API, called **only** from Edge Functions — see [§9 AI De-identification & Retrieval Design](#9-design-details) and [Assumption 16](#12-assumptions--decisions-log) |
 | API contract | OpenAPI 3.1 — `contract/openapi.yaml`, hand-authored, the single source of truth for every endpoint the frontend may call |
 | API documentation | Redoc — in-app `/docs` route (auth-gated outside development) plus a static bundle published by CI (`@redocly/cli`) |
@@ -128,9 +129,9 @@ supabase secrets set GEMINI_API_KEY=...
 
 ### Installation
 ```bash
-git clone <repo-url>
-cd spmis
-npm install
+git clone https://github.com/VSU-Invictus/project-spmis.git
+cd project-spmis
+npm --prefix app ci
 supabase login
 supabase link --project-ref <project-ref>
 ```
@@ -138,20 +139,18 @@ supabase link --project-ref <project-ref>
 ### Local Development Database
 ```bash
 supabase start
-supabase migration up
-supabase db seed
-supabase gen types typescript --local > src/lib/supabase/database.types.ts
-supabase functions serve                # run Edge Functions locally
+supabase db reset                        # applies all migrations and loads supabase/seed.sql
+supabase test db                         # runs pgTAP database & RLS suites
+supabase functions serve --env-file supabase/.env
 ```
-Run `supabase gen types typescript` again after every schema-changing migration.
 
 ### Generating the API Client
 The typed client is generated from the contract, not written by hand:
 ```bash
-npm run contract:lint     # redocly lint contract/openapi.yaml
-npm run contract:gen      # openapi-typescript → contract/generated/schema.d.ts
-npm run contract:check    # fails if generated output is stale, or if PostgREST has drifted from the contract
-npm run contract:docs     # build the static Redoc bundle
+npm --prefix app run contract:lint       # redocly lint contract/openapi.yaml
+npm --prefix app run contract:gen        # openapi-typescript → contract/generated/schema.d.ts
+npm --prefix app run contract:check      # fails if contract lint fails or generated output is stale
+npm --prefix app run contract:docs       # build the static Redoc bundle (app/public/docs/index.html)
 ```
 `contract/generated/` is committed so a fresh clone type-checks without network access; `contract:check` in CI keeps it honest. Redoc is also served in-app at `/docs` while the dev server is running.
 
@@ -165,26 +164,33 @@ npm run contract:docs     # build the static Redoc bundle
 
 ### Running the App
 ```bash
-npm run dev
+npm --prefix app run dev
 ```
 The app runs at `http://localhost:5173`.
 
 ### Available Scripts
+All frontend and contract scripts live in `app/package.json` (run from repo root with `npm --prefix app run <script>`):
+
 | Script | Purpose |
 |---|---|
-| `npm run dev` | Start the Vite dev server |
-| `npm run build` | Type-check and produce the production bundle |
-| `npm run preview` | Serve the production bundle locally |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm run test` | Unit/component tests (Vitest) |
-| `npm run test:e2e` | End-to-end tests (Playwright) |
-| `npm run contract:lint` | Lint `contract/openapi.yaml` (`redocly lint`) |
-| `npm run contract:gen` | Regenerate the typed API client from the contract |
-| `npm run contract:check` | Fail if the generated client is stale or PostgREST has drifted from the contract |
-| `npm run contract:docs` | Build the static Redoc bundle |
-| `npm run db:types` | Regenerate Supabase database types |
-| `npm run functions:serve` | Run Edge Functions locally (`supabase functions serve`) |
+| `npm --prefix app run dev` | Start the Vite dev server (`http://localhost:5173`) |
+| `npm --prefix app run build` | Type-check (`tsc -b`) and produce the production bundle |
+| `npm --prefix app run preview` | Serve the production bundle locally |
+| `npm --prefix app run typecheck` | Run TypeScript strict type-checking (`tsc -b`) |
+| `npm --prefix app run test` | Run Vitest unit/component & MSW contract tests (`vitest run`) |
+| `npm --prefix app run test:watch` | Run Vitest in interactive watch mode |
+| `npm --prefix app run test:e2e` | Run Playwright end-to-end tests (`playwright test`) |
+| `npm --prefix app run test:e2e:ui` | Run Playwright tests in interactive UI mode |
+| `npm --prefix app run contract:lint` | Lint `contract/openapi.yaml` (`redocly lint`) |
+| `npm --prefix app run contract:gen` | Regenerate `contract/generated/schema.d.ts` from `contract/openapi.yaml` |
+| `npm --prefix app run contract:check` | Fail if contract lint fails or `schema.d.ts` is stale |
+| `npm --prefix app run contract:docs` | Build the static Redoc bundle (`app/public/docs/index.html`) |
+| `npm --prefix app run mock:server` | Start the local Prism mock server on `http://localhost:4010` |
+
+Backend & Edge Function commands (run from repo root):
+- `supabase start` / `supabase db reset` / `supabase test db` (local Postgres + pgTAP RLS suites)
+- `supabase functions serve --env-file supabase/.env` (local Edge Functions)
+- `deno test --cached-only --lock=deno.lock --allow-env --deny-net supabase/functions/**/*.test.ts` (offline Edge Function unit tests)
 
 ### Troubleshooting
 - **RLS denials during local dev**: confirm you're testing as an authenticated role (not the service role key, which bypasses RLS) — see [Data Access & RLS](#9-design-details).
@@ -197,12 +203,12 @@ The app runs at `http://localhost:5173`.
 ## 5. Project Structure
 ```
 contract/
-  openapi.yaml                   # THE contract — single source of truth for every callable endpoint (v1.0.0 frozen)
+  openapi.yaml                   # THE contract — single source of truth for every callable endpoint (v2.0.0, 33 ops)
   redocly.yaml                   # lint ruleset + Redoc theme config
   .redocly.lint-ignore.yaml      # intentional internal entity schema ignores
   check-generated.mjs            # CI script verifying generated/schema.d.ts freshness
-  README.md                      # contract freeze policy, commands, and Prism / collection usage
-  collection/                    # runnable Postman / Bruno collection & environment for all 27 operations
+  README.md                      # contract versioning policy, commands, and Prism / collection usage
+  collection/                    # runnable Postman / Bruno collections & environments (Prism + local Supabase demos)
   generated/
     schema.d.ts                  # openapi-typescript output (committed, CI-verified fresh, never hand-edited)
 app/
@@ -238,17 +244,20 @@ supabase/
   migrations/                    # versioned SQL migration files (tables, constraints, triggers, RPCs, RLS)
   functions/                     # Edge Functions — each one an operation in contract/openapi.yaml
     reviews/                     # create/edit/hide/delete: de-identification + embedding lifecycle
-    chat/                        # AI chatbot; the only holder of GEMINI_API_KEY
+    chat/                        # AI chatbot; the only holder of GEMINI_API_KEY + persistent rate limiter
     approvals/                   # bulk approve/reject across the four queue types
-  tests/                         # pgTAP SQL database & RLS test suite
+    faculty-onboarding/          # verified-Google onboarding department lookup & pending profile creation (v2.0.0)
+    faculty-invitations/         # active-admin faculty invitations via Auth API with concurrency leases (v2.0.0)
+  tests/                         # pgTAP SQL database & RLS test suites + local integration checks
   seed.sql                       # local/dev synthetic seed data
 mockup/                          # Milestone 1 static HTML/CSS Design System & interactive prototype
 docs/
   contract-decisions.md          # OpenAPI architectural trade-offs and scope decisions
-  api/                           # QA Prism endpoint test logs and E2E test-case specifications
+  api/                           # QA Prism endpoint test logs, manual #213 E2E results, and E2E test specs
+  qa/                            # Milestone 5 12-Point QA consolidated report (m5-12-point-qa-report.md)
   change log/                    # project changelog tracking (CHANGELOG.md)
 .github/
-  workflows/ci.yml               # automated CI merge-gate pipeline (contract + app jobs)
+  workflows/ci.yml               # automated CI merge-gate pipeline (edge-functions, database, contract, app, and E2E jobs)
   ISSUE_TEMPLATE/                # task, bug report, and QA test-case issue templates
   PULL_REQUEST_TEMPLATE.md       # pull request checklist and reviewer guidelines
 ```
@@ -520,6 +529,8 @@ There is no application server of our own, and the SPA is the least trusted comp
 | `setReviewStatus` | `POST /functions/v1/reviews/{id}/status` | Hide/unhide/delete: adds or removes the `ReviewEmbedding` atomically with the status change, so a hidden review is never briefly retrievable |
 | `askChatbot` | `POST /functions/v1/chat` | Sole holder of `GEMINI_API_KEY`; runs retrieval over `deidentifiedText`, calls Gemini, and performs the reverse substitution server-side |
 | `decideApplications` | `POST /functions/v1/approvals` | Bulk approve/reject across a selection, with each decision's audit entry and submitter notification written together |
+| `listFacultyOnboardingDepartments` / `completeFacultyOnboarding` | `GET` / `POST /functions/v1/faculty-onboarding` | Exposes approved department choices to verified Google users without a profile yet and atomically creates a `pending` faculty profile + approval queue item |
+| `inviteFaculty` | `POST /functions/v1/faculty-invitations` | Active-admin-only faculty invitation via `auth.admin.inviteUserByEmail` with concurrency-safe email reservation leases and atomic pending-profile provisioning |
 
 `Review.body_text` is not writable through PostgREST by any role — RLS denies it, so the de-identification step cannot be bypassed by calling the table endpoint directly. This is the one place where "the contract says so" is not sufficient and the database enforces it independently.
 
@@ -626,7 +637,7 @@ Review attachments skip the Edge Function de-identification entirely. They are e
 - Automated content moderation or profanity filtering (deferred — see §9).
 
 ## 12. Assumptions & Decisions Log
-1. Faculty accounts are self-registered via Google Sign-In (any Google account); admin verification is required before any feature access; no password-based login for faculty.
+1. Faculty accounts primarily self-register via Google Sign-In (any Google account, completing onboarding via `faculty-onboarding` into a `pending` profile requiring admin verification before feature access). Under contract `v2.0.0` (`#213`/`#248`), Supabase Auth email/password sign-in, password recovery (`/signin?mode=reset`), and Admin-initiated faculty invitations (`inviteFaculty`, which provisions a `pending` faculty profile and approval queue item via Supabase Auth) are also supported; admin verification remains the access gate for all faculty accounts.
 2. System Administrator accounts are assumed provisioned directly (seed/manual/promotion), not via the self-registration flow — flagged for confirmation.
 3. Student rosterization: admin-direct-add (immediate) or faculty-applied (pending, requires off-system physical verification, no verification-method field stored); no external database feeds the roster.
 4. Program and Department are both independent, admin-managed lists with an apply→approve workflow; Program is entirely independent of Department (no FK).
@@ -728,25 +739,20 @@ Feature and QA PRs during milestone development target the milestone branch, not
 Do not promote a branch with failing checks or missing required approvals. If validation or UAT fails, document the failure on the PR and open a fix branch from the affected branch.
 
 ### CI (GitHub Actions)
-Workflows in `.github/workflows/` run on every PR:
-- Contract lint (`npm run contract:lint`)
-- Contract check (`npm run contract:check`) — fails if the committed generated client is stale, or if the live PostgREST schema has drifted from what the contract documents
-- Lint (`npm run lint`)
-- Typecheck (`npm run typecheck`)
-- Unit/component tests (`npm run test`)
-- Build (`npm run build`)
-- E2E tests (`npm run test:e2e`) against a Supabase instance seeded via `supabase/seed.sql`, run with an authenticated test role (not the service role key) so RLS — including the review hide/delete visibility rules — is actually exercised.
-
-The contract jobs run first: a PR that changes schema without updating `contract/openapi.yaml` fails before anything else runs, which is the point of the boundary.
-
-On merge to `main`, a separate deploy workflow applies pending migrations to staging (`supabase db push`), deploys Edge Functions (`supabase functions deploy`), publishes the static Redoc bundle (`npm run contract:docs`) as a build artifact, and then promotes the Vercel deployment.
+`.github/workflows/ci.yml` runs five jobs on PRs and pushes to `main`, `staging`, `dev`, `feat/**`, `fix/**`, and `qa/**`:
+1. **`edge-functions` (Edge Function Tests):** Offline Deno unit tests (`deno test --cached-only --lock=deno.lock --allow-env --deny-net supabase/functions/**/*.test.ts`).
+2. **`database` (Database Migrations & pgTAP Tests):** Starts local Supabase (CLI `3.4.0`), applies all migrations, and runs `supabase test db` (pgTAP RLS, constraint, and transactional RPC suites).
+3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/public/docs/index.html` is up to date, and uploads the Redoc bundle artifact.
+4. **`app` (Typecheck, Unit Tests & Build):** Runs `typecheck` (`tsc -b`), `test` (`vitest run`), and `build` (`vite build`) after `contract` passes.
+5. **`e2e` (Playwright E2E Tests):** Installs Chromium and runs `npm --prefix app run test:e2e` after `app` passes, uploading Playwright reports and traces on failure.
 
 ## 14. Deployment
-- Frontend is a static bundle (`npm run build`) hosted on Vercel; database, auth, and Edge Functions live in a hosted Supabase project with `pgvector` enabled.
-- Vercel needs a catch-all rewrite to `index.html` (`vercel.json`) so React Router can resolve deep links; without it only `/` is reachable.
-- GitHub Actions applies `supabase migration up`/`db push` against a staging project, then `supabase functions deploy`, before promoting to production.
-- `VITE_`-prefixed variables are configured per-environment in Vercel project settings (Preview/Production). They are compiled into the client bundle and are therefore public by construction. **`GEMINI_API_KEY` is never among them** — it is set per Supabase environment with `supabase secrets set` and is readable only by the `chat` Edge Function.
-- The static Redoc bundle is published per environment alongside the app, so the deployed contract is always browsable at a stable URL.
+- **Live Staging Deployment:** [https://project-spmis-two.vercel.app/](https://project-spmis-two.vercel.app/)
+- Frontend is a static bundle (`npm --prefix app run build`) hosted on Vercel; database, auth, and Edge Functions live in a hosted Supabase project with `pgvector` enabled.
+- `vercel.json` configures a catch-all SPA rewrite to `/index.html` and security headers (including CSP) so React Router resolves deep links without 404s.
+- Backend changes follow backend-first deployment order: apply migrations (`supabase db push`), set secrets (`supabase secrets set GEMINI_API_KEY=...`), deploy Edge Functions (`supabase functions deploy`), then deploy/verify the Vercel frontend.
+- `VITE_`-prefixed variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_USE_MOCK_AUTH=false`) are configured per-environment in Vercel project settings (Preview/Production). They are compiled into the client bundle and are therefore public by construction. **`GEMINI_API_KEY` is never among them** — it is set per Supabase environment with `supabase secrets set` and is readable only by Edge Functions.
+- The static Redoc bundle is built by CI (`npm --prefix app run contract:docs`) and uploaded as a build artifact alongside the in-app `/docs` viewer.
 
 
 ## 15. License

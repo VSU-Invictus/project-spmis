@@ -63,7 +63,7 @@ export function SystemActivityLog({
   items = DEFAULT_ACTIVITY_LOGS,
   totalCount = 128,
   isLoading: rawIsLoading = false,
-  viewAllHref = '/admin/audit-log',
+  viewAllHref = '/admin/audit-logs',
   onViewAll,
   className = '',
 }: SystemActivityLogProps) {
