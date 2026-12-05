@@ -497,4 +497,102 @@ describe('contract MSW handlers', () => {
       },
     ]);
   });
+
+  it('matches chat review tags on word boundaries and ignores empty tags', async () => {
+    const createReviewResponse = await fetch(`${BASE}/functions/v1/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_id: studentId,
+        body_document: {
+          blocks: [{ type: 'paragraph', content: [{ text: 'Built strong AI prototypes.' }] }],
+        },
+        tags: ['ai', ''],
+      }),
+    });
+    expect(createReviewResponse.status).toBe(201);
+
+    const substringPrompt = await fetch(`${BASE}/functions/v1/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Can they maintain legacy code?' }),
+    });
+    expect(substringPrompt.status).toBe(200);
+    expect(await substringPrompt.json()).toEqual({
+      message: 'No matching active review evidence was found.',
+    });
+
+    const exactTagPrompt = await fetch(`${BASE}/functions/v1/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Who has AI experience?' }),
+    });
+    expect(exactTagPrompt.status).toBe(200);
+    const exactBody = (await exactTagPrompt.json()) as { message: string };
+    expect(exactBody.message).toContain('Built strong AI prototypes.');
+  });
+
+  it('records create, update, and delete admin audit entries with mock session actor and full student names', async () => {
+    const createStudent = await fetch(`${BASE}/rest/v1/student_profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_id_number: '27-9-99991',
+        first_name: 'QA',
+        middle_name: null,
+        last_name: 'Student',
+        program_id: '8ef76d5f-e6b2-49aa-a627-171dee1b8b65',
+      }),
+    });
+    expect(createStudent.status).toBe(201);
+    const [createdStudent] = await createStudent.json();
+
+    const updateStudent = await fetch(`${BASE}/rest/v1/student_profiles?id=eq.${createdStudent.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ last_name: 'Updated' }),
+    });
+    expect(updateStudent.status).toBe(200);
+
+    const deleteStudent = await fetch(`${BASE}/rest/v1/student_profiles?id=eq.${createdStudent.id}`, {
+      method: 'DELETE',
+    });
+    expect(deleteStudent.status).toBe(204);
+
+    const auditResponse = await fetch(`${BASE}/rest/v1/audit_log_entries`);
+    expect(auditResponse.status).toBe(200);
+    const entries = (await auditResponse.json()) as Array<{
+      actor_id: string;
+      action: string;
+      entity_type: string;
+      entity_id: string;
+      metadata: { name?: string };
+    }>;
+
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          action: 'student.created',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Student' },
+        }),
+        expect.objectContaining({
+          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          action: 'student.updated',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Updated' },
+        }),
+        expect.objectContaining({
+          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          action: 'student.deleted',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Updated' },
+        }),
+      ]),
+    );
+  });
 });

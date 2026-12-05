@@ -295,10 +295,18 @@ const auditLogs: Array<{
 ];
 const initialAuditLogs = structuredClone(auditLogs);
 
+function formatStudentFullName(student: {
+  first_name: string;
+  middle_name?: string | null;
+  last_name: string;
+}): string {
+  return [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(' ');
+}
+
 function recordAdminAudit(action: string, entityType: string, entityId: string, name: string) {
   auditLogs.push({
     id: crypto.randomUUID(),
-    actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    actor_id: ownerId,
     actor_role: 'admin',
     action,
     entity_type: entityType,
@@ -306,6 +314,13 @@ function recordAdminAudit(action: string, entityType: string, entityId: string, 
     metadata: { name },
     created_at: new Date().toISOString(),
   });
+}
+
+function matchesChatTag(message: string, rawTag: string): boolean {
+  const tag = rawTag.trim().toLowerCase();
+  if (!tag) return false;
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i').test(message);
 }
 
 let chatbotCallCount = 0;
@@ -588,7 +603,7 @@ export const handlers = [
     };
 
     students.push(student);
-    recordAdminAudit('student.created', 'student', student.id, student.first_name);
+    recordAdminAudit('student.created', 'student', student.id, formatStudentFullName(student));
     return HttpResponse.json([student], { status: 201 });
   }),
 
@@ -628,6 +643,7 @@ export const handlers = [
     }
 
     student.updated_at = new Date().toISOString();
+    recordAdminAudit('student.updated', 'student', student.id, formatStudentFullName(student));
     return HttpResponse.json([student]);
   }),
 
@@ -676,6 +692,7 @@ export const handlers = [
     }
 
     students.splice(index, 1);
+    recordAdminAudit('student.deleted', 'student', target.id, formatStudentFullName(target));
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -857,10 +874,9 @@ export const handlers = [
     }
     const body: unknown = await request.json().catch(() => null);
     const message = isRecord(body) && typeof body.message === 'string' ? body.message : '';
-    const normalizedMessage = message.toLowerCase();
     const matchingReviews = reviews.filter((review) =>
       review.status === 'active' &&
-      review.tags.some((tag) => normalizedMessage.includes(tag.toLowerCase()))
+      review.tags.some((tag) => matchesChatTag(message, tag))
     );
     const citations = matchingReviews.flatMap((review) => {
       const student = students.find((item) => item.id === review.student_id);
@@ -946,6 +962,7 @@ export const handlers = [
     };
 
     facultyProfiles.push(profile);
+    recordAdminAudit('faculty.created', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json([profile], { status: 201 });
   }),
 
@@ -1019,6 +1036,7 @@ export const handlers = [
       payload: { full_name: profile.full_name, email, department_id: profile.department_id },
       status: 'pending', submitted_by: ownerId, decided_by: null, decision_reason: null, created_at: timestamp, decided_at: null,
     });
+    recordAdminAudit('faculty.invited', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json({ id: profile.id, email, status: 'pending' }, { status: 201 });
   }),
 
@@ -1063,6 +1081,7 @@ export const handlers = [
     }
 
     profile.updated_at = new Date().toISOString();
+    recordAdminAudit('faculty.updated', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json([profile]);
   }),
 
@@ -1111,6 +1130,7 @@ export const handlers = [
     }
 
     facultyProfiles.splice(index, 1);
+    recordAdminAudit('faculty.deleted', 'faculty', target.id, target.full_name);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1274,6 +1294,7 @@ export const handlers = [
 
     department.name = name;
     department.updated_at = new Date().toISOString();
+    recordAdminAudit('department.updated', 'department', department.id, department.name);
 
     return HttpResponse.json([department]);
   }),
@@ -1297,7 +1318,8 @@ export const handlers = [
       );
     }
 
-    departments.splice(index, 1);
+    const [removedDepartment] = departments.splice(index, 1);
+    recordAdminAudit('department.deleted', 'department', removedDepartment.id, removedDepartment.name);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1385,6 +1407,7 @@ export const handlers = [
 
     program.name = name;
     program.updated_at = new Date().toISOString();
+    recordAdminAudit('program.updated', 'program', program.id, program.name);
 
     return HttpResponse.json([program]);
   }),
@@ -1408,7 +1431,8 @@ export const handlers = [
       );
     }
 
-    programs.splice(index, 1);
+    const [removedProgram] = programs.splice(index, 1);
+    recordAdminAudit('program.deleted', 'program', removedProgram.id, removedProgram.name);
     return new HttpResponse(null, { status: 204 });
   }),
 

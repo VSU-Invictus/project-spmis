@@ -28,6 +28,12 @@ it('limits browser mocks to the local API origin and relevant operations', async
 
   expect(await isRosterMockRequest(new Request(origin + '/rest/v1/departments'), origin)).toBe(true);
   expect(isReviewMockRequest(post('/functions/v1/chat', { message: 'leadership' }), origin)).toBe(true);
+
+  const combined = await localMockHandlers(origin);
+  const departmentGetHandlers = combined.filter(
+    ({ info }) => info.method === 'GET' && info.path === '*/rest/v1/departments',
+  );
+  expect(departmentGetHandlers).toHaveLength(1);
 });
 
 it('uses the counted roster handlers and shares state for Student detail and deletion', async () => {
