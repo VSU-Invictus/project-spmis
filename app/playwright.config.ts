@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const port = 4173;
-const mockAuthPort = 4174;
+const port = 4175;
+const mockAuthPort = 4176;
 
 export default defineConfig({
   testDir: './e2e',
@@ -45,7 +45,7 @@ export default defineConfig({
     {
       command: `npm run dev -- --host 127.0.0.1 --port ${mockAuthPort} --strictPort`,
       url: `http://127.0.0.1:${mockAuthPort}`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       timeout: 120_000,
       env: {
         VITE_SUPABASE_URL: 'http://127.0.0.1:4010',
