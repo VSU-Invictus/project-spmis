@@ -11,35 +11,41 @@ Deno.test('extracts rich text with whitespace between blocks and normalizes tags
     ],
   });
   assertEquals(result.text, 'Strong research\nClear communication');
-  assertEquals(normalizeTags([' Research teamwork', 'research']), ['research', 'teamwork']);
+  assertEquals(
+    normalizeTags(['  Outstanding   Student  ', 'outstanding\tstudent', '   ', 'Research teamwork']),
+    ['outstanding student', 'research teamwork'],
+  );
 });
 
-Deno.test('tag normalization accepts exactly 30 distinct tags after whitespace splitting', () => {
-  const expected = Array.from({ length: 30 }, (_, index) => `tag${index}`);
-  const input = Array.from({ length: 15 }, (_, index) => `tag${index * 2}\tTAG${index * 2 + 1}`);
+Deno.test('tag normalization accepts 30 distinct multi-word tags and drops blank entries', () => {
+  const expected = Array.from({ length: 30 }, (_, index) => `tag ${index}`);
+  const input = Array.from({ length: 30 }, (_, index) => `  TAG\t${index}  `);
   assertEquals(normalizeTags(input), expected);
 });
 
-Deno.test('tag normalization rejects 31 distinct tags produced by fewer than 30 input strings', async () => {
-  const input = Array.from({ length: 15 }, (_, index) => `tag${index * 2} tag${index * 2 + 1}`);
-  input.push('tag30');
+Deno.test('tag normalization rejects more than 30 entries and enforces 50-char limit after collapsing whitespace', async () => {
+  const input = Array.from({ length: 31 }, (_, index) => `tag ${index}`);
   const error = assertThrows(() => normalizeTags(input), FunctionError);
   const response = errorResponse(error);
   assertEquals(response.status, 422);
   assertEquals(await response.json(), {
     code: 'INVALID_TAGS',
-    message: 'Tags must contain at most 30 unique tags after normalization.',
+    message: 'Tags must be an array of at most 30 strings.',
     details: null,
     hint: null,
   });
+
+  // Internal spaces that collapse within 50 chars succeed; 51 collapsed chars fail
+  assertEquals(normalizeTags([`good   ${'x'.repeat(45)}`]), [`good ${'x'.repeat(45)}`]);
+  assertThrows(() => normalizeTags([`good ${'x'.repeat(46)}`]), FunctionError);
 });
 
-Deno.test('tag normalization counts unique normalized tags rather than split occurrences', () => {
-  assertEquals(normalizeTags(Array(30).fill(' Research\tTEAMWORK ')), ['research', 'teamwork']);
-  const expected = Array.from({ length: 30 }, (_, index) => `tag${index}`);
-  const input = Array.from({ length: 15 }, (_, index) => `tag${index * 2} tag${index * 2 + 1}`);
-  input.push('TAG0 tag1');
-  assertEquals(normalizeTags(input), expected);
+Deno.test('tag normalization counts unique normalized multi-word tags in order', () => {
+  assertEquals(normalizeTags(Array(30).fill(' Research\tTEAMWORK ')), ['research teamwork']);
+  assertEquals(
+    normalizeTags(['Leadership  Skills', 'leadership skills', 'Community   Service']),
+    ['leadership skills', 'community service'],
+  );
 });
 
 Deno.test('tag normalization retains input-shape, input-count and normalized-length validation', () => {

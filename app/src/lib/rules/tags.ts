@@ -8,9 +8,8 @@ export type TagNormalizationResult =
 export function normalizeTags(inputTags: readonly string[]): TagNormalizationResult {
   const tags = [...new Set(
     inputTags
-      .flatMap((tag) => tag.trim().split(/\s+/u))
-      .filter(Boolean)
-      .map((tag) => tag.toLowerCase()),
+      .map((tag) => tag.trim().replace(/\s+/gu, ' ').toLowerCase())
+      .filter(Boolean),
   )];
 
   if (tags.some((tag) => [...tag].length > REVIEW_TAG_LENGTH_LIMIT)) {

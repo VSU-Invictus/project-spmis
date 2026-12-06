@@ -415,7 +415,9 @@ export function FacultyStudentsPage() {
                                   }))}
                                 />
                               ) : (
-                                <Badge variant="neutral">No review tags</Badge>
+                                <Badge variant="neutral">
+                                  {student.has_active_reviews ? 'No review tags' : 'No active reviews'}
+                                </Badge>
                               )}
                             </TableCell>
                             <TableCell>

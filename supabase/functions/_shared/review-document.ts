@@ -87,7 +87,7 @@ export function normalizeTags(value: unknown): string[] {
   if (!Array.isArray(value) || value.length > 30 || value.some((tag) => typeof tag !== 'string')) {
     throw new FunctionError(422, 'INVALID_TAGS', 'Tags must be an array of at most 30 strings.');
   }
-  const tags = value.flatMap((tag) => tag.trim().toLowerCase().split(/\s+/u)).filter(Boolean);
+  const tags = value.map((tag) => tag.trim().toLowerCase().replace(/\s+/gu, ' ')).filter(Boolean);
   if (tags.some((tag) => tag.length > 50)) {
     throw new FunctionError(422, 'INVALID_TAGS', 'Each tag must be 50 characters or fewer.');
   }

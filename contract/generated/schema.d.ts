@@ -993,14 +993,16 @@ export interface components {
          *       "program_name": "Bachelor of Science in Computer Science",
          *       "visible_review_tags": [
          *         "research"
-         *       ]
+         *       ],
+         *       "has_active_reviews": true
          *     }
          */
         StudentSearchResult: components["schemas"]["StudentProfile"] & {
             program_name: string;
             visible_review_tags: components["schemas"]["NormalizedTag"][];
+            has_active_reviews?: boolean;
         };
-        /** @description Lowercased whitespace-tokenized tag. Backend normalizes before deduplicating. */
+        /** @description Lowercased comma-separated tag (trimmed, internal whitespace collapsed). Backend normalizes before deduplicating. */
         NormalizedTag: string;
         /**
          * @example {
