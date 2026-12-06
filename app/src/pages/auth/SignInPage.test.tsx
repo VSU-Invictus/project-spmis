@@ -347,4 +347,18 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     expect(screen.queryByRole('link', { name: /New here\? Sign Up/i })).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
   });
+
+  it('redirects SignUpPage to /pending-verification for a normal authenticated session (#319)', async () => {
+    const normalJwt = makeJwt({ sub: 'u1', amr: [{ method: 'password' }] });
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: normalJwt } as unknown as Session },
+    });
+    clearPasswordRecoveryPending();
+
+    renderSignIn('/signup');
+
+    expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/pending-verification');
+    expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
+  });
 });
