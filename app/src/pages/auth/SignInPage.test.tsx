@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
 
 type AuthCallback = (event: AuthChangeEvent, session: Session | null) => void;
@@ -39,9 +39,11 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
 });
 
 import SignInPage from './SignInPage';
+import SignUpPage from './SignUpPage';
 import {
   authStorage,
   clearPasswordRecoveryPending,
+  markPasswordRecoveryPending,
   setAuthPersistence,
 } from '../../lib/supabase';
 
@@ -79,11 +81,18 @@ afterEach(() => {
   cleanup();
 });
 
+function LocationDisplay() {
+  const location = useLocation();
+  return <div data-testid="current-location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderSignIn(initialEntry = '/signin') {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
+      <LocationDisplay />
       <Routes>
         <Route path="/signin" element={<SignInPage />} />
+        <Route path="/signup" element={<SignUpPage />} />
         <Route path="/pending-verification" element={<div data-testid="redirected-pending">Pending</div>} />
       </Routes>
     </MemoryRouter>,
@@ -321,5 +330,21 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     await user.click(screen.getByRole('button', { name: 'Back to Sign In' }));
     expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /New here\? Sign Up/i })).toBeInTheDocument();
+  });
+
+  it('redirects SignUpPage back to /signin?mode=reset when a password recovery session is active (#319)', async () => {
+    const recoveryJwt = makeJwt({ sub: 'u1', amr: [{ method: 'recovery' }] });
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: recoveryJwt } as unknown as Session },
+    });
+    markPasswordRecoveryPending();
+
+    renderSignIn('/signup');
+
+    expect(await screen.findByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/signin?mode=reset');
+    expect(screen.queryByTestId('redirected-pending')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /New here\? Sign Up/i })).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
   });
 });
