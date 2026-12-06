@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(38);
+select plan(40);
 
 -- Capture exception hints without bypassing the caller's grants or RLS.
 create function pg_temp.faculty_delete_error(profile_id uuid)
@@ -116,6 +116,21 @@ select is(
 select lives_ok(
   $$delete from public.faculty_profiles where email = 'new.faculty@example.test'$$,
   'admin can delete an unreferenced faculty profile'
+);
+
+select lives_ok(
+  $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
+  'admin can delete a faculty profile referenced as an approval submitter'
+);
+
+select ok(
+  exists (
+    select 1 from public.approval_queue_items
+    where type = 'faculty_account'
+      and payload->>'email' = 'faculty.two@example.test'
+      and submitted_by is null
+  ),
+  'deleting a faculty submitter preserves the queue item and clears submitted_by'
 );
 
 select is_empty(
