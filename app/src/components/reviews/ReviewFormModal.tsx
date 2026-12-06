@@ -1054,7 +1054,7 @@ export function ReviewFormModal({
         )}
 
         <small className="muted is-d9dc7ea" style={{ marginTop: '2px' }}>
-          Tags are comma-separated. Select from suggestions or type tags separated by commas and press Enter.
+          Single-word tags only (spaces and commas separate tags). Select from suggestions or type tags and press Enter.
         </small>
 
         {tagsFieldError && (
