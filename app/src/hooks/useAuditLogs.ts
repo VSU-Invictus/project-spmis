@@ -1,9 +1,8 @@
-import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { keepPreviousData, useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { apiClient, request } from '../lib/api';
 import type { operations, components } from '../../../contract/generated/schema';
 import { queryKeys } from './queryKeys';
 import { waitForAuditLogMock } from '../mocks/browser';
-import { countedPage } from '../lib/api/countedPage';
 
 export type ListAuditLogsParams = operations['listAuditLogs']['parameters']['query'];
 export type AuditLogEntry = components['schemas']['AuditLogEntry'];
@@ -56,13 +55,27 @@ export function useAuditLogPage(limit: number, offset: number) {
         contentRange = result.response.headers.get('Content-Range');
         return result;
       }))) ?? [];
-      const page = await countedPage(entries, contentRange, offset, limit, async (pageOffset, pageLimit) =>
-        (await request(apiClient.GET('/rest/v1/audit_log_entries', {
-          params: { query: { order: params.order, offset: pageOffset, limit: pageLimit } },
-        }))) ?? [],
-      );
-      return { entries: page.records, total: page.total };
+      // Accept count metadata only when it describes this exact page. Some mock
+      // servers return a static Content-Range unrelated to the requested slice.
+      const range = /^((\d+)-(\d+)|\*)\/(\d+)$/.exec(contentRange ?? '');
+      let total: number;
+      if (range?.[1] === '*' && entries.length === 0 && Number(range[4]) === 0) {
+        total = 0;
+      } else if (range?.[2] !== undefined && range[3] !== undefined) {
+        const start = Number(range[2]);
+        const end = Number(range[3]);
+        const reportedTotal = Number(range[4]);
+        const consistent = start === offset && end - start + 1 === entries.length &&
+          end < reportedTotal && reportedTotal >= offset + entries.length;
+        total = consistent ? reportedTotal : offset + entries.length;
+      } else {
+        // This is a lower-bound total; never walk the full audit table just to
+        // manufacture an exact count when the server omits/reports bad metadata.
+        total = offset + entries.length;
+      }
+      return { entries, total };
     },
+    placeholderData: keepPreviousData,
   });
 }
 
