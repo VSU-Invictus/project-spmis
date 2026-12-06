@@ -482,7 +482,9 @@ export function FacultyStudentDetailPage() {
                       />
                     )}
                     {reviewsQuery.isSuccess && activeTags.length === 0 && (
-                      <Badge variant="neutral">No active reviews</Badge>
+                      <Badge variant="neutral">
+                        {activeReviews.length > 0 ? 'No review tags' : 'No active reviews'}
+                      </Badge>
                     )}
                     {!reviewsQuery.isSuccess && (
                       <span className="muted">See visible reviews below.</span>

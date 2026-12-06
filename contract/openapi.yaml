@@ -2676,6 +2676,8 @@ components:
               uniqueItems: true
               items:
                 $ref: '#/components/schemas/NormalizedTag'
+            has_active_reviews:
+              type: boolean
       example:
         id: 45b54332-e470-4c21-a839-7428c4f6bf42
         student_id_number: 27-1-12345
@@ -2689,12 +2691,13 @@ components:
         program_name: Bachelor of Science in Computer Science
         visible_review_tags:
           - research
+        has_active_reviews: true
     NormalizedTag:
       type: string
       minLength: 1
       maxLength: 50
-      pattern: ^[^\s]+$
-      description: Lowercased whitespace-tokenized tag. Backend normalizes before deduplicating.
+      pattern: '^[^\s]+(?: [^\s]+)*$'
+      description: Lowercased comma-separated tag (trimmed, internal whitespace collapsed). Backend normalizes before deduplicating.
     ReviewTag:
       type: object
       additionalProperties: false

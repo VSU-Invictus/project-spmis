@@ -485,19 +485,32 @@ export const handlers = [
     const ownerFilter = url.searchParams.get('owner_id');
     const ownerDepartmentFilter = url.searchParams.get('owner_department_id');
     const tagFilter = url.searchParams.get('tag');
-    const result = students.filter((student) => {
-      const text = `${student.first_name} ${student.middle_name ?? ''} ${student.last_name} ${student.student_id_number}`.toLowerCase();
-      const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
-      const matchingFilteredReviews = matchingReviews.filter((review) =>
-        matches(review.owner_id, ownerFilter)
-        && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
-        && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
-      );
-      const hasReviewFilter = Boolean(ownerFilter || ownerDepartmentFilter || tagFilter);
-      return matches(student.program_id, programFilter)
-        && (!query || text.includes(query) || matchingFilteredReviews.some((review) => review.body_text.toLowerCase().includes(query)))
-        && (!hasReviewFilter || matchingFilteredReviews.length > 0);
-    });
+    const result = students
+      .filter((student) => {
+        const text = `${student.first_name} ${student.middle_name ?? ''} ${student.last_name} ${student.student_id_number}`.toLowerCase();
+        const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
+        const matchingFilteredReviews = matchingReviews.filter((review) =>
+          matches(review.owner_id, ownerFilter)
+          && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
+          && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
+        );
+        const hasReviewFilter = Boolean(ownerFilter || ownerDepartmentFilter || tagFilter);
+        return matches(student.program_id, programFilter)
+          && (!query || text.includes(query) || matchingFilteredReviews.some((review) => review.body_text.toLowerCase().includes(query)))
+          && (!hasReviewFilter || matchingFilteredReviews.length > 0);
+      })
+      .map((student) => {
+        const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
+        const matchingFilteredReviews = matchingReviews.filter((review) =>
+          matches(review.owner_id, ownerFilter)
+          && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
+          && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
+        );
+        return {
+          ...student,
+          has_active_reviews: matchingFilteredReviews.length > 0,
+        };
+      });
     return rosterPage(request, result, (left, right) =>
       left.last_name.localeCompare(right.last_name) || left.first_name.localeCompare(right.first_name),
     );
@@ -733,7 +746,7 @@ export const handlers = [
       body_text: text,
       body_document: body.body_document ?? { blocks: [] },
       status: 'active' as const,
-      tags: [...new Set((body.tags ?? []).flatMap((tag) => tag.toLowerCase().trim().split(/\s+/).filter(Boolean)))],
+      tags: [...new Set((body.tags ?? []).map((tag) => tag.trim().toLowerCase().replace(/\s+/gu, ' ')).filter(Boolean))],
       attachments: [],
       created_at: timestamp,
       updated_at: timestamp,
@@ -785,7 +798,7 @@ export const handlers = [
     review.body_text = text;
     review.body_document = body.body_document ?? { blocks: [] };
     if (body.tags !== undefined) {
-      review.tags = [...new Set(body.tags.flatMap((tag) => tag.toLowerCase().trim().split(/\s+/).filter(Boolean)))];
+      review.tags = [...new Set(body.tags.map((tag) => tag.trim().toLowerCase().replace(/\s+/gu, ' ')).filter(Boolean))];
     }
     review.updated_at = timestamp;
     return HttpResponse.json(review);

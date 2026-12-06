@@ -653,4 +653,47 @@ describe('FacultyStudentDetailPage (#155)', () => {
     expect(within(deleteDialog).getByRole('button', { name: /confirm delete/i })).toHaveClass('modal-submit');
     expect(within(deleteDialog).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
   });
+
+  it('shows "No review tags" when active reviews have empty tags and "No active reviews" when there are 0 active reviews (#320)', async () => {
+    server.use(
+      http.get('*/rest/v1/review_details', () =>
+        HttpResponse.json([
+          {
+            id: 'untagged-active-1',
+            student_id: studentId,
+            owner_id: ownerId,
+            author_name: 'Alex Reyes',
+            author_department_name: 'Computer Science',
+            body_text: 'Strong attendance in lab sessions.',
+            body_document: {
+              blocks: [{ type: 'paragraph', content: [{ text: 'Strong attendance in lab sessions.' }] }],
+            },
+            status: 'active',
+            tags: [],
+            attachments: [],
+            created_at: '2026-11-22T09:00:00.000Z',
+            updated_at: '2026-11-22T09:00:00.000Z',
+          },
+        ])
+      )
+    );
+
+    const { container, unmount } = renderStudentDetailPage();
+    expect(await screen.findByText('Strong attendance in lab sessions.')).toBeInTheDocument();
+
+    const basicTagsWithReview = container.querySelector('[data-student-tags]') as HTMLElement;
+    expect(within(basicTagsWithReview).getByText('No review tags')).toBeInTheDocument();
+    expect(within(basicTagsWithReview).queryByText('No active reviews')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ai-review-count')).toHaveTextContent('1');
+
+    unmount();
+
+    server.use(http.get('*/rest/v1/review_details', () => HttpResponse.json([])));
+    const secondRender = renderStudentDetailPage();
+    expect(await screen.findByTestId('ai-review-count')).toHaveTextContent('0');
+
+    const basicTagsWithoutReviews = secondRender.container.querySelector('[data-student-tags]') as HTMLElement;
+    expect(within(basicTagsWithoutReviews).getByText('No active reviews')).toBeInTheDocument();
+    expect(within(basicTagsWithoutReviews).queryByText('No review tags')).not.toBeInTheDocument();
+  });
 });

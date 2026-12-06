@@ -2,10 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { normalizeTags } from './tags';
 
 describe('review tag rule', () => {
-  it('tokenizes whitespace, lowercases, and deduplicates in order', () => {
-    expect(normalizeTags([' Research  mentoring', 'research\tLEADERSHIP'])).toEqual({
+  it('trims, collapses internal whitespace, lowercases, filters blanks, and deduplicates in order', () => {
+    expect(
+      normalizeTags([
+        '  Outstanding   Student  ',
+        'outstanding\tstudent',
+        'Research  mentoring',
+        '   ',
+        'research mentoring',
+      ]),
+    ).toEqual({
       valid: true,
-      tags: ['research', 'mentoring', 'leadership'],
+      tags: ['outstanding student', 'research mentoring'],
     });
   });
 
