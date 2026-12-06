@@ -59,8 +59,11 @@ export function useAuditLogPage(limit: number, offset: number) {
       // servers return a static Content-Range unrelated to the requested slice.
       const range = /^((\d+)-(\d+)|\*)\/(\d+)$/.exec(contentRange ?? '');
       let total: number;
-      if (range?.[1] === '*' && entries.length === 0 && Number(range[4]) === 0) {
-        total = 0;
+      if (range?.[1] === '*' && entries.length === 0) {
+        const reportedTotal = Number(range[4]);
+        total = Number.isSafeInteger(reportedTotal) && reportedTotal <= offset
+          ? reportedTotal
+          : offset;
       } else if (range?.[2] !== undefined && range[3] !== undefined) {
         const start = Number(range[2]);
         const end = Number(range[3]);

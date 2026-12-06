@@ -46,6 +46,15 @@ it.each([
   expect(requestedOffsets).toEqual(['5']);
 });
 
+it('uses the reported total for an empty slice past the end', async () => {
+  server.use(http.get('*/rest/v1/audit_log_entries', () =>
+    HttpResponse.json([], { headers: { 'Content-Range': '*/12' } }),
+  ));
+
+  const hook = setup(5, 15);
+  await waitFor(() => expect(hook.result.current.data).toEqual({ entries: [], total: 12 }));
+});
+
 it('keeps the previous page data while fetching a new page', async () => {
   let release!: () => void;
   server.use(http.get('*/rest/v1/audit_log_entries', async ({ request }) => {
