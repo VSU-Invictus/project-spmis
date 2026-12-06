@@ -108,7 +108,7 @@ describe('FacultyStudentsPage (#156 & #188)', () => {
     // Verify initial student list loads with short program name, colored tag pills, and Write review link
     expect(await screen.findByText('Maria Santos')).toBeInTheDocument();
     expect(screen.getAllByText('BS Computer Science').length).toBeGreaterThan(0);
-    expect(screen.getByText('No active reviews')).toBeInTheDocument();
+    expect(screen.getByText('No review tags')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: /Write review/i }).length).toBeGreaterThan(0);
 
     // Verify pagination footer
