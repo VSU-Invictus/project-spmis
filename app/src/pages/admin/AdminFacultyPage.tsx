@@ -13,7 +13,7 @@ import {
   type FacultyListItem, type UpdateFacultyByAdminInput, type Department,
 } from '../../hooks';
 import { facultyEditSchema, type FacultyEditValues } from '../../lib/validation/faculty';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import './AdminFacultyPage.css';
 import './AdminRemoveButton.css';
 
@@ -202,7 +202,7 @@ function FacultyRemoveDialog({ id, isSelf, onClose, onSaved }: {
       onSaved('Faculty Removed Successfully');
       onClose();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to remove faculty.'));
+      setRequestError(formatReferencedEntityDeleteError(error, 'Faculty'));
     } finally { submitting.current = false; }
   };
   return <RemoveConfirmationModal open onClose={close} entityLabel="Faculty"

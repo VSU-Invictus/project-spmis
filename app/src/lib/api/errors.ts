@@ -22,6 +22,21 @@ export class ApiRequestError extends Error {
   }
 }
 
+export function formatReferencedEntityDeleteError(error: unknown, entityLabel: string): Error {
+  if (!(error instanceof ApiRequestError) || error.code !== '23503') {
+    return error instanceof Error ? error : new Error(`Unable to remove ${entityLabel.toLowerCase()}.`);
+  }
+
+  const entity = entityLabel.toLowerCase();
+  return new ApiRequestError({
+    code: error.code,
+    message: `Cannot remove this ${entity} because it is still referenced by other records.`,
+    details: null,
+    hint: `Remove or reassign related records before removing this ${entity}.`,
+    status: error.status,
+  });
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
