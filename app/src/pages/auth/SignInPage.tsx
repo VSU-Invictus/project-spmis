@@ -304,7 +304,9 @@ export default function SignInPage() {
               </form>
             </div>
           )}
-          <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          {!isRecoveryMode && (
+            <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          )}
         </section>
       </div>
       <FooterNav className="signin-legal" />
