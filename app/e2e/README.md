@@ -24,4 +24,4 @@ npm run test:e2e
 npm run test:e2e:ui
 ```
 
-Add new Playwright specs to this directory. The configured `baseURL` is `http://127.0.0.1:4173`.
+Add new Playwright specs to this directory. The configured `baseURL` is `http://127.0.0.1:4175`.
