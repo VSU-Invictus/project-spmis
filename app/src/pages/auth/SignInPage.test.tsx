@@ -303,4 +303,23 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
   });
+
+  it('hides the "New here? Sign Up" footer link while in password recovery mode (#319)', async () => {
+    const user = userEvent.setup();
+    const recoverySession = { access_token: 'recovery-tok' } as unknown as Session;
+
+    renderSignIn('/signin');
+    expect(screen.getByRole('link', { name: /New here\? Sign Up/i })).toBeInTheDocument();
+
+    await act(async () => {
+      mockAuth.callback?.('PASSWORD_RECOVERY', recoverySession);
+    });
+
+    expect(screen.getByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /New here\? Sign Up/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Back to Sign In' }));
+    expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /New here\? Sign Up/i })).toBeInTheDocument();
+  });
 });
