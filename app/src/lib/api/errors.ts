@@ -23,7 +23,11 @@ export class ApiRequestError extends Error {
 }
 
 export function formatReferencedEntityDeleteError(error: unknown, entityLabel: string): Error {
-  if (!(error instanceof ApiRequestError) || error.code !== '23503') {
+  if (
+    !(error instanceof ApiRequestError)
+    || error.code !== '23503'
+    || error.hint === 'FACULTY_SELF_DELETE_FORBIDDEN'
+  ) {
     return error instanceof Error ? error : new Error(`Unable to remove ${entityLabel.toLowerCase()}.`);
   }
 
