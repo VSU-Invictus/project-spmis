@@ -285,6 +285,13 @@ paths:
         - $ref: '#/components/parameters/IdFilter'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/DepartmentFilter'
+        - name: status
+          in: query
+          description: Exclude pending applicant profiles from the admin faculty roster.
+          schema:
+            type: string
+            enum:
+              - neq.pending
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
         - name: order

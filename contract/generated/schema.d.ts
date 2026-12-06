@@ -1625,6 +1625,8 @@ export interface operations {
                 /** @description Native PostgREST OR expression using only the columns documented for this operation. Escape reserved PostgREST syntax in user input. Example: (full_name.ilike.*alex*,email.ilike.*alex*). */
                 or?: components["parameters"]["Search"];
                 department_id?: components["parameters"]["DepartmentFilter"];
+                /** @description Exclude pending applicant profiles from the admin faculty roster. */
+                status?: "neq.pending";
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 /** @description Stable order including a unique id tie-breaker. */

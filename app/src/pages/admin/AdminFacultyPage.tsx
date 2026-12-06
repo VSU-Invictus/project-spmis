@@ -224,7 +224,7 @@ function FacultyManagement({ profileId }: { profileId: string }) {
   // JSON.stringify must also escape the pattern's backslashes and embedded quotes.
   const pattern = JSON.stringify(`%${search.trim().replace(/[\\%_*]/g, '\\$&')}%`);
   const faculty = useFacultyPage({ or: search.trim() ? `(full_name.ilike.${pattern},email.ilike.${pattern})` : undefined,
-    department_id: departmentId ? `eq.${departmentId}` : undefined,
+    department_id: departmentId ? `eq.${departmentId}` : undefined, status: 'neq.pending',
     limit: pageSize, offset: (page - 1) * pageSize, order: 'created_at.desc,id.asc' });
   const queue = useAdminQueueBrowse('faculty_account', profileId);
   useEffect(() => {

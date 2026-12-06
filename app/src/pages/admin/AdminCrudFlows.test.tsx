@@ -175,6 +175,7 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
     expect(await screen.findByText('Alex Reyes')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Pending Faculty/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add Faculty' }));
     const fullNameInput = await screen.findByLabelText('Full Name');
@@ -191,8 +192,12 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByText(/Faculty Invited — Pending Approval/)).toBeInTheDocument();
-    expect(await screen.findByText('Dr. Jane Doe')).toBeInTheDocument();
-    expect(screen.getByText('jane.doe@example.edu')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Dr\. Jane Doe/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Open faculty applications queue/i }));
+    const queueDialog = await screen.findByRole('dialog');
+    expect(await within(queueDialog).findByText('Dr. Jane Doe')).toBeInTheDocument();
+    expect(within(queueDialog).getByText('jane.doe@example.edu')).toBeInTheDocument();
   });
 
   it.each([
@@ -260,11 +265,11 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     const user = userEvent.setup();
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
-    const pendingCell = await screen.findByText('Pending Faculty');
-    const pendingRow = pendingCell.closest('[role="row"]');
-    expect(pendingRow).not.toBeNull();
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
 
-    await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
     let dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
@@ -273,7 +278,7 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     });
     expect(screen.getByText('Faculty Removed Successfully')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByText('Pending Faculty')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unreferenced Faculty')).not.toBeInTheDocument();
     });
 
     const alexCell = await screen.findByText('Alex Reyes');
@@ -295,10 +300,10 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     const user = userEvent.setup();
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
-    const pendingCell = await screen.findByText('Pending Faculty');
-    const pendingRow = pendingCell.closest('[role="row"]');
-    expect(pendingRow).not.toBeNull();
-    await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
 
     const dialog = await screen.findByRole('dialog');
     server.use(
@@ -320,11 +325,11 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     );
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
-    const pendingCell = await screen.findByText('Pending Faculty');
-    const pendingRow = pendingCell.closest('[role="row"]');
-    expect(pendingRow).not.toBeNull();
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
 
-    await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
