@@ -183,15 +183,15 @@ export default function SignInPage() {
 
   async function cancelRecoveryMode() {
     clearPasswordRecoveryPending();
+    if (supabase && hasSession) {
+      await supabase.auth.signOut();
+    }
+    setHasSession(false);
     setIsRecoveryMode(false);
     setNewPassword('');
     setConfirmPassword('');
     setFieldErrors({});
     setError('');
-    if (supabase && hasSession) {
-      await supabase.auth.signOut();
-      setHasSession(false);
-    }
     if (searchParams.has('mode')) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('mode');
