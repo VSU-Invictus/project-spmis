@@ -16,7 +16,7 @@ describe('contract MSW handlers', () => {
 
   it.each([
     { endpoint: 'rpc/search_students', total: 2, firstId: '27b5cc8d-1679-4e44-9e42-7b4cac5ae119', lastId: studentId },
-    { endpoint: 'faculty_profiles', total: 3, firstId: '98b5fca9-0d8c-4c0a-a10a-7aa10b9bb3a1', lastId: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7' },
+    { endpoint: 'faculty_profiles', total: 4, firstId: '98b5fca9-0d8c-4c0a-a10a-7aa10b9bb3a1', lastId: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7' },
   ])('returns stable pages and exact totals for $endpoint', async ({ endpoint, total, firstId, lastId }) => {
     const url = `${BASE}/rest/v1/${endpoint}`;
     const headers = { Prefer: 'count=exact' };
@@ -68,8 +68,21 @@ describe('contract MSW handlers', () => {
     const response = await fetch(url, { headers: { Prefer: 'count=exact' } });
 
     expect(response.status).toBe(206);
-    expect(response.headers.get('Content-Range')).toBe('0-0/2');
+    expect(response.headers.get('Content-Range')).toBe('0-0/3');
     expect(await response.json()).toMatchObject([{ full_name: 'Alex Reyes' }]);
+  });
+
+  it('filters pending faculty out of the roster and counts only remaining profiles', async () => {
+    const response = await fetch(`${BASE}/rest/v1/faculty_profiles?status=neq.pending`, {
+      headers: { Prefer: 'count=exact' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Range')).toBe('0-2/3');
+    const profiles = await response.json() as Array<{ id: string; status: string }>;
+    expect(profiles).toHaveLength(3);
+    expect(profiles.every((profile) => profile.status !== 'pending')).toBe(true);
+    expect(profiles.map((profile) => profile.id)).toContain('a4f6d2fb-1536-4d80-8599-337eaa8ec3ab');
   });
 
   it('updates the exact Student roster count after deleting an existing fixture record', async () => {

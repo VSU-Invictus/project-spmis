@@ -12,7 +12,7 @@ import {
   useCreateProgram, useUpdateProgram, useDeleteProgram,
   type Department,
 } from '../../hooks';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import { confirmsMutation } from '../../lib/api/confirmMutation';
 import { taxonomyProposalSchema, createTaxonomyProposalEditSchema, type TaxonomyProposalFormValues } from '../../lib/validation/taxonomyProposal';
 import './AdminTaxonomyManagementPage.css';
@@ -72,7 +72,7 @@ function TaxonomyDialog({ mode, selection, onClose, onSaved }: {
         if (pending) return;
         setRequestError(null);
         try { await remove.mutateAsync(selection.record.id); saved('Removed'); }
-        catch (error) { setRequestError(error instanceof Error ? error : new Error('Unable to remove record.')); }
+        catch (error) { setRequestError(formatReferencedEntityDeleteError(error, label)); }
       }} />;
   }
   const editing = selection.action === 'edit';

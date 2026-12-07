@@ -27,7 +27,7 @@ Top level: `README.md`, `ai-context.md`, `.gitignore`, `.github/`, `app/`, `cont
   * `collection/` contains `spmis-contract.postman_collection.json` and `spmis-prism.postman_environment.json` (original 27-operation Prism contract suite) plus `spmis-instructor-demos.postman_collection.json` and `spmis-supabase-local.postman_environment.json` for local Supabase RLS/validation demos.
 * **`app/` — React SPA Workspace (`spmis-app`).**
   * `app/.env.example` documents browser-public `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_SITE_URL` (`app/src/lib/supabase.ts` checks `VITE_SUPABASE_PUBLISHABLE_KEY ?? VITE_SUPABASE_ANON_KEY`). **Never** put `GEMINI_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `sb_secret_*`, or OAuth client secrets in `app/.env*`.
-  * `app/public/docs/index.html` is the pre-built Redoc bundle served at `/docs` (guarded by Supabase session auth in `app/src/routes/docs/DocsPage.tsx`).
+  * `app/public/redoc-spec.html` is the pre-built static Redoc asset embedded by `/docs` (guarded by Supabase session auth in `app/src/routes/docs/DocsPage.tsx`). Keeping the asset outside `public/docs/` prevents Vercel from shadowing the SPA route. The raw `/redoc-spec.html` asset remains publicly accessible; the client guard does not provide server-side asset authorization.
 * **`supabase/` — Implemented Backend Database, RLS & Edge Functions (M3 Complete).**
   * `supabase/.env.example` defines server-only `GEMINI_API_KEY`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET` for Edge Functions and local Supabase Auth.
   * Implemented subdirectories:

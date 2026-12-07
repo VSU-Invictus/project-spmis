@@ -21,6 +21,15 @@ import { server } from '../../mocks/server';
 const ADMIN_ID = 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab';
 const CS_DEPARTMENT_ID = '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb';
 
+function foreignKeyDeleteConflict() {
+  return HttpResponse.json({
+    code: '23503',
+    message: 'update or delete on table "faculty_profiles" violates foreign key constraint "approval_queue_items_submitted_by_fkey" on table "approval_queue_items"',
+    details: 'Key (id) is still referenced from table "approval_queue_items".',
+    hint: null,
+  }, { status: 409 });
+}
+
 afterEach(() => {
   cleanup();
 });
@@ -204,6 +213,9 @@ describe('AdminStudentsPage delete flow (v1.1.0)', () => {
 
   it('keeps the confirmation modal open and shows inline error on 409 conflict', async () => {
     const user = userEvent.setup();
+    server.use(
+      http.delete('*/rest/v1/student_profiles', () => foreignKeyDeleteConflict()),
+    );
     renderAdminPage(<AdminStudentsPage />, '/admin/students');
 
     const mariaCell = await screen.findByText('Maria');
@@ -216,9 +228,11 @@ describe('AdminStudentsPage delete flow (v1.1.0)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
     expect(
-      await within(dialog).findByText(/Cannot delete a student profile that still has reviews/i),
+      await within(dialog).findByText(/Cannot remove this student because it is still referenced by other records/i),
     ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Remove or reassign related records/i)).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/approval_queue_items_submitted_by_fkey/i)).not.toBeInTheDocument();
   });
 
   it('keeps the modal open and shows an error if DELETE returns 204 without removing the student', async () => {
@@ -251,6 +265,7 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
     expect(await screen.findByText('Alex Reyes')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Pending Faculty/ })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add Faculty' }));
     const fullNameInput = await screen.findByLabelText('Full Name');
@@ -267,8 +282,12 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(screen.getByText(/Faculty Invited — Pending Approval/)).toBeInTheDocument();
-    expect(await screen.findByText('Dr. Jane Doe')).toBeInTheDocument();
-    expect(screen.getByText('jane.doe@example.edu')).toBeInTheDocument();
+    expect(screen.queryByRole('row', { name: /Dr\. Jane Doe/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Open faculty applications queue/i }));
+    const queueDialog = await screen.findByRole('dialog');
+    expect(await within(queueDialog).findByText('Dr. Jane Doe')).toBeInTheDocument();
+    expect(within(queueDialog).getByText('jane.doe@example.edu')).toBeInTheDocument();
   });
 
   it.each([
@@ -336,11 +355,11 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     const user = userEvent.setup();
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
-    const pendingCell = await screen.findByText('Pending Faculty');
-    const pendingRow = pendingCell.closest('[role="row"]');
-    expect(pendingRow).not.toBeNull();
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
 
-    await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
     let dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
@@ -349,7 +368,7 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     });
     expect(screen.getByText('Faculty Removed Successfully')).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.queryByText('Pending Faculty')).not.toBeInTheDocument();
+      expect(screen.queryByText('Unreferenced Faculty')).not.toBeInTheDocument();
     });
 
     const alexCell = await screen.findByText('Alex Reyes');
@@ -361,8 +380,32 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
     expect(
-      await within(dialog).findByText(/Cannot delete a faculty profile that still owns reviews/i),
+      await within(dialog).findByText(/Cannot remove this faculty because it is still referenced by other records/i),
     ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Remove or reassign related records/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/approval_queue_items_submitted_by_fkey/i)).not.toBeInTheDocument();
+  });
+
+  it('shows a friendly inline error for a raw faculty submitter foreign-key conflict', async () => {
+    const user = userEvent.setup();
+    renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
+
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+
+    const dialog = await screen.findByRole('dialog');
+    server.use(
+      http.delete('*/rest/v1/faculty_profiles', () => foreignKeyDeleteConflict()),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    expect(
+      await within(dialog).findByText(/Cannot remove this faculty because it is still referenced by other records/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/Remove or reassign related records/i)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/approval_queue_items_submitted_by_fkey/i)).not.toBeInTheDocument();
   });
 
   it('keeps the modal open and shows an error if DELETE returns 204 without removing the faculty', async () => {
@@ -372,11 +415,11 @@ describe('AdminFacultyPage create and delete flows (v1.1.0)', () => {
     );
     renderAdminPage(<AdminFacultyPage />, '/admin/faculty');
 
-    const pendingCell = await screen.findByText('Pending Faculty');
-    const pendingRow = pendingCell.closest('[role="row"]');
-    expect(pendingRow).not.toBeNull();
+    const unreferencedCell = await screen.findByText('Unreferenced Faculty');
+    const unreferencedRow = unreferencedCell.closest('[role="row"]');
+    expect(unreferencedRow).not.toBeNull();
 
-    await user.click(within(pendingRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+    await user.click(within(unreferencedRow as HTMLElement).getByRole('button', { name: 'Remove' }));
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
 
@@ -487,6 +530,25 @@ describe('AdminTaxonomyManagementPage delete flow (#249)', () => {
     expect(screen.queryByText('Department Removed Successfully')).not.toBeInTheDocument();
   });
 
+  it('shows a friendly inline error for a referenced department', async () => {
+    const user = userEvent.setup();
+    renderAdminPage(<AdminTaxonomyManagementPage mode="departments" />, '/admin/departments');
+
+    const mathCell = await screen.findByText('Mathematics');
+    const mathRow = mathCell.closest('[role="row"]');
+    expect(mathRow).not.toBeNull();
+    await user.click(within(mathRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+
+    const dialog = await screen.findByRole('dialog');
+    server.use(http.delete('*/rest/v1/departments', () => foreignKeyDeleteConflict()));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    expect(
+      await within(dialog).findByText(/Cannot remove this department because it is still referenced by other records/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/approval_queue_items_submitted_by_fkey/i)).not.toBeInTheDocument();
+  });
+
   it('deletes a program and refreshes the list when removal is verified', async () => {
     const user = userEvent.setup();
     renderAdminPage(<AdminTaxonomyManagementPage mode="programs" />, '/admin/programs');
@@ -530,6 +592,25 @@ describe('AdminTaxonomyManagementPage delete flow (#249)', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.queryByText('Program Removed Successfully')).not.toBeInTheDocument();
+  });
+
+  it('shows a friendly inline error for a referenced program', async () => {
+    const user = userEvent.setup();
+    renderAdminPage(<AdminTaxonomyManagementPage mode="programs" />, '/admin/programs');
+
+    const programCell = await screen.findByText('Bachelor of Science in Mathematics');
+    const programRow = programCell.closest('[role="row"]');
+    expect(programRow).not.toBeNull();
+    await user.click(within(programRow as HTMLElement).getByRole('button', { name: 'Remove' }));
+
+    const dialog = await screen.findByRole('dialog');
+    server.use(http.delete('*/rest/v1/programs', () => foreignKeyDeleteConflict()));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+
+    expect(
+      await within(dialog).findByText(/Cannot remove this program because it is still referenced by other records/i),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText(/approval_queue_items_submitted_by_fkey/i)).not.toBeInTheDocument();
   });
 });
 

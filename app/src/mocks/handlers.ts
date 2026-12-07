@@ -252,6 +252,16 @@ const facultyProfiles: MockFacultyProfile[] = [
     updated_at: now,
   },
   {
+    id: 'a4f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    email: 'unreferenced.faculty@example.edu',
+    full_name: 'Unreferenced Faculty',
+    department_id: departmentId,
+    role: 'faculty',
+    status: 'active',
+    created_at: now,
+    updated_at: now,
+  },
+  {
     id: adminId,
     email: 'admin@example.edu',
     full_name: 'SPMIS Administrator',
@@ -355,6 +365,7 @@ const countWords = (text: string): number => text.match(/\S+/g)?.length ?? 0;
 const matches = (value: string, filter: string | null): boolean => {
   if (!filter) return true;
   if (filter.startsWith('eq.')) return value === filter.slice(3);
+  if (filter.startsWith('neq.')) return value !== filter.slice(4);
   if (filter.startsWith('ilike.')) {
     return value.toLowerCase().includes(filter.slice(6).replace(/^\*|\*$/g, '').toLowerCase());
   }
@@ -436,8 +447,8 @@ const reviewValidationError = (code: 'REVIEW_BODY_REQUIRED' | 'REVIEW_WORD_LIMIT
       hint: code === 'REVIEW_BODY_REQUIRED'
         ? 'Add review text and submit it again.'
         : 'Shorten the review and submit it again.',
-    },
-    { status: 422 },
+      },
+      { status: 422 },
   );
 
 function auditLogSearch(expression: string | null) {

@@ -13,7 +13,7 @@ import {
   useApprovedProgramOptions, type StudentProfile, type Program,
 } from '../../hooks';
 import { studentSchema } from '../../lib/validation/student';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import { confirmsMutation } from '../../lib/api/confirmMutation';
 import './AdminStudentsPage.css';
 import './AdminRemoveButton.css';
@@ -153,7 +153,7 @@ function StudentRemoveDialog({ id, onClose, onSaved }: { id: string; onClose: ()
       onSaved('Student Removed Successfully');
       onClose();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to remove student.'));
+      setRequestError(formatReferencedEntityDeleteError(error, 'Student'));
     } finally { submitting.current = false; }
   };
   return <RemoveConfirmationModal open onClose={close} entityLabel="Student"
