@@ -113,7 +113,7 @@ export function AdminAuditLogPage() {
                 <TableHead className="ui-table-heading-center">Event Metadata</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody aria-busy={isLoading || undefined}>
+            <TableBody aria-busy={isLoading || undefined} style={{ fontWeight: 'var(--font-weight-medium)' }}>
               {isLoading && (
                 <>
                   <TableRowSkeleton columns={5} />
@@ -139,16 +139,14 @@ export function AdminAuditLogPage() {
 
               {!isLoading &&
                 auditLogs?.map((log) => (
-                  <TableRow key={log.id}>
-                    <TableCell style={{ fontSize: '13px', fontFamily: 'var(--font-mono, monospace)' }}>
+                  <TableRow key={log.id} className="table-fade-in">
+                    <TableCell>
                       {new Date(log.created_at).toLocaleString()}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline">
-                        {log.actor_role}
-                      </Badge>
+                      {log.actor_role}
                     </TableCell>
-                    <TableCell style={{ fontWeight: 600 }}>
+                    <TableCell>
                       {log.action}
                     </TableCell>
                     <TableCell>
@@ -156,7 +154,7 @@ export function AdminAuditLogPage() {
                         {log.entity_type}
                       </Badge>
                     </TableCell>
-                    <TableCell style={{ fontSize: '12px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--muted-foreground)' }}>
+                    <TableCell>
                       {log.metadata ? JSON.stringify(log.metadata) : '—'}
                     </TableCell>
                   </TableRow>
