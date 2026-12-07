@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('admin CRUD actions are recorded in the paginated audit log', async ({ page }) => {
-  const departmentName = 'QA Synthetic Department';
+  const departmentName = `QA${'W'.repeat(100)}`;
   const programName = 'QA Synthetic Program';
 
   await page.goto('/admin/departments', { waitUntil: 'domcontentloaded' });
@@ -85,6 +85,8 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
     await expect(row.getByRole('cell', { name: 'SPMIS Administrator admin' })).toBeVisible();
   }
   await expect(page.getByRole('cell', { name: 'Alex Reyes faculty' })).toBeVisible();
+  await expect(page.getByRole('row', { name: /review\.created/ }).getByRole('cell').last())
+    .toHaveText('{"status":"active"}');
   await expect(page.getByText('Page 1 of 1 · 4 audit entries')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 
@@ -96,12 +98,41 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
 
   const metadataHeader = page.getByRole('columnheader', { name: 'Event Metadata' });
   const metadataCell = page.getByRole('row', { name: /department\.created/ }).getByRole('cell').last();
+  const tableWrapper = page.locator('.admin-audit-table');
   const themeToggle = page.getByRole('button', { name: 'Toggle theme' });
+  await expect(metadataCell).toHaveText(JSON.stringify({ name: departmentName }));
   for (const theme of ['dark', 'light']) {
+    await page.setViewportSize({ width: 1280, height: 900 });
     const root = page.locator('html');
     if (await root.getAttribute('data-theme') !== theme) await themeToggle.click();
     await expect(root).toHaveAttribute('data-theme', theme);
     await expect(metadataHeader).toHaveCSS('text-align', 'center');
     await expect(metadataCell).toHaveCSS('text-align', 'center');
+
+    for (const width of [1280, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const scrollableWidth = await tableWrapper.evaluate(wrapper => wrapper.scrollWidth - wrapper.clientWidth);
+      if (width === 1280) {
+        expect(scrollableWidth).toBeLessThanOrEqual(1);
+      } else {
+        expect(scrollableWidth).toBeGreaterThan(0);
+        await tableWrapper.evaluate(wrapper => { wrapper.scrollLeft = wrapper.scrollWidth; });
+        await expect(metadataCell).toBeInViewport();
+      }
+
+      const lines = await metadataCell.evaluate(cell => {
+        const range = document.createRange();
+        range.selectNodeContents(cell);
+        const bounds = cell.getBoundingClientRect();
+        const rects = [...range.getClientRects()];
+        return {
+          count: rects.length,
+          fits: rects.every(rect => rect.left >= bounds.left && rect.right <= bounds.right),
+        };
+      });
+      expect(lines.count).toBeGreaterThan(1);
+      expect(lines.fits).toBe(true);
+      expect(await metadataHeader.evaluate(header => header.scrollWidth <= header.clientWidth)).toBe(true);
+    }
   }
 });
