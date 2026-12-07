@@ -72,6 +72,9 @@ it('uses the total from the existing audit fixture and preserves the full-log li
   fireEvent.click(link);
   expect(await screen.findByRole('heading', { name: 'Audit Log' })).toBeInTheDocument();
   expect(await screen.findByRole('cell', { name: 'review.created' })).toBeInTheDocument();
+  const review = within(screen.getByRole('row', { name: /review\.created/ }));
+  expect(await review.findByText('Alex Reyes')).toBeInTheDocument();
+  expect(review.getByText('faculty')).toBeInTheDocument();
 });
 
 it('shows audit skeletons on a cold load and keeps audit rows visible during Refresh', async () => {
@@ -133,6 +136,98 @@ const auditFixtures = [
   metadata: { status: 'recorded' },
   created_at: new Date(Date.UTC(2026, 11, 7, 12, 0, -index)).toISOString(),
 }));
+
+it('shows profile names with recorded roles and looks up each visible actor only once', async () => {
+  const adminId = adminSession.profile!.id;
+  const facultyId = 'e48adc9e-1b79-4b92-9848-aa12b25d63d7';
+  const entries = [
+    { ...auditFixtures[0], actor_id: facultyId, actor_role: 'faculty' },
+    auditFixtures[1],
+    auditFixtures[2],
+    { ...auditFixtures[3], actor_role: 'system' },
+  ];
+  let adminName = 'SPMIS Administrator';
+  const lookup = vi.fn();
+  server.use(
+    auditLogHandler('*', entries),
+    http.get('*/rest/v1/faculty_profiles', ({ request }) => {
+      const idFilter = new URL(request.url).searchParams.get('id');
+      lookup(idFilter);
+      // The current profile roles differ from the recorded audit roles.
+      if (idFilter === `eq.${facultyId}`) {
+        return HttpResponse.json([{ id: facultyId, full_name: 'Alex Reyes', role: 'admin' }]);
+      }
+      if (idFilter === `eq.${adminId}`) {
+        return HttpResponse.json([{ id: adminId, full_name: adminName, role: 'faculty', email: 'admin@example.edu' }]);
+      }
+      return HttpResponse.json([]);
+    }),
+  );
+  renderAdminRoutes('/admin/audit-logs');
+
+  expect(screen.getByRole('columnheader', { name: 'Performed By' })).toBeInTheDocument();
+  const review = within(await screen.findByRole('row', { name: /review\.created/ }));
+  expect(await review.findByText('Alex Reyes')).toBeInTheDocument();
+  expect(review.getByText('faculty')).toBeInTheDocument();
+  for (const action of ['department.created', 'faculty_profile.created']) {
+    const row = within(screen.getByRole('row', { name: new RegExp(action) }));
+    expect(await row.findByText('SPMIS Administrator')).toBeInTheDocument();
+    expect(row.getByText('admin')).toBeInTheDocument();
+  }
+  expect(screen.getByRole('cell', { name: 'System' })).toBeInTheDocument();
+  expect(screen.queryByText('admin@example.edu')).not.toBeInTheDocument();
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(lookup).toHaveBeenCalledWith(`eq.${adminId}`);
+  expect(lookup).toHaveBeenCalledWith(`eq.${facultyId}`);
+
+  adminName = 'Renamed Administrator';
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh Audit Logs' }));
+  const department = within(screen.getByRole('row', { name: /department\.created/ }));
+  expect(await department.findByText('Renamed Administrator')).toBeInTheDocument();
+  expect(department.getByText('admin')).toBeInTheDocument();
+  expect(lookup.mock.calls.filter(([filter]) => filter === `eq.${adminId}`)).toHaveLength(2);
+});
+
+it('keeps the audit table usable while names load and falls back when the actor is missing or lookup fails', async () => {
+  const failedId = adminSession.profile!.id;
+  const absentId = 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ac';
+  let release!: () => void;
+  const pendingLookup = new Promise<void>(resolve => { release = resolve; });
+  server.use(
+    http.get('*/rest/v1/audit_log_entries', () => HttpResponse.json([
+      auditFixtures[0],
+      { ...auditFixtures[1], actor_id: absentId },
+      { ...auditFixtures[2], actor_id: null, actor_role: 'faculty' },
+    ], { headers: { 'Content-Range': '0-2/3' } })),
+    http.get('*/rest/v1/faculty_profiles', async ({ request }) => {
+      const idFilter = new URL(request.url).searchParams.get('id');
+      if (idFilter === `eq.${failedId}`) {
+        await pendingLookup;
+        return HttpResponse.json({ message: 'Profile lookup failed' }, { status: 503 });
+      }
+      return HttpResponse.json([]);
+    }),
+  );
+  renderAdminRoutes('/admin/audit-logs');
+
+  const failed = within(await screen.findByRole('row', { name: /review\.created/ }));
+  try {
+    expect(failed.getByText('Loading actor…')).toBeInTheDocument();
+    const absent = within(screen.getByRole('row', { name: /department\.created/ }));
+    const missingId = within(screen.getByRole('row', { name: /faculty_profile\.created/ }));
+    expect(await absent.findByText('Actor unavailable')).toBeInTheDocument();
+    expect(absent.getByText('admin')).toBeInTheDocument();
+    expect(missingId.getByText('Actor unavailable')).toBeInTheDocument();
+    expect(missingId.getByText('faculty')).toBeInTheDocument();
+    expect(screen.getByText(/Page 1 of 1.*3 audit entries/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Refresh Audit Logs' })).toBeEnabled();
+  } finally {
+    release();
+  }
+  expect(await failed.findByText('Actor unavailable')).toBeInTheDocument();
+  expect(failed.getByText('admin')).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
 
 it('searches the full audit log by action or entity type and paginates the filtered results', async () => {
   server.use(auditLogHandler('*', auditFixtures));

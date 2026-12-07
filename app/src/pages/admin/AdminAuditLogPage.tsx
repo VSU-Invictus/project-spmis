@@ -19,6 +19,7 @@ import {
   TablePaginationFooter,
 } from '../../components/ui';
 import { useAuditLogPage } from '../../hooks/useAuditLogs';
+import { useFacultyProfilesByIds } from '../../hooks/useFacultyList';
 
 const entityBadges = new Map<string, BadgeVariant>([
   ['application', 'rose'],
@@ -38,6 +39,24 @@ export function AdminAuditLogPage() {
     useAuditLogPage(pageSize, (page - 1) * pageSize, search);
   const auditLogs = data?.entries;
   const isLoading = useMinimumLoadingDuration(isPending && data === undefined);
+  const actorIds = [...new Set(auditLogs?.flatMap(log =>
+    log.actor_role !== 'system' && log.actor_id ? [log.actor_id] : [],
+  ))];
+  const actorProfiles = useFacultyProfilesByIds(actorIds);
+  const actorLabels = new Map(actorIds.map((id, index) => {
+    const lookup = actorProfiles[index];
+    const fullName = lookup.isSuccess
+      ? lookup.data.find(profile => profile.id === id)?.full_name.trim()
+      : undefined;
+    return [id, fullName || (lookup.isPending ? 'Loading actor…' : 'Actor unavailable')];
+  }));
+
+  function refreshAuditLogs() {
+    void refetch();
+    for (const profile of actorProfiles) {
+      void profile.refetch({ cancelRefetch: false });
+    }
+  }
 
   useEffect(() => {
     if (!data || isPlaceholderData) return;
@@ -81,7 +100,7 @@ export function AdminAuditLogPage() {
               </div>
             </div>
           </div>
-          <Button variant="secondary" disabled={isLoading || isFetching} onClick={() => refetch()}>
+          <Button variant="secondary" disabled={isLoading || isFetching} onClick={refreshAuditLogs}>
             Refresh Audit Logs
           </Button>
         </div>
@@ -107,7 +126,7 @@ export function AdminAuditLogPage() {
             <TableHeader>
               <TableRow>
                 <TableHead style={{ width: '180px' }}>Timestamp (UTC)</TableHead>
-                <TableHead style={{ width: '120px' }}>Actor Role</TableHead>
+                <TableHead style={{ width: '120px' }}>Performed By</TableHead>
                 <TableHead style={{ width: '180px' }}>Action</TableHead>
                 <TableHead style={{ width: '140px' }}>Entity Type</TableHead>
                 <TableHead className="ui-table-heading-center">Event Metadata</TableHead>
@@ -143,8 +162,15 @@ export function AdminAuditLogPage() {
                     <TableCell>
                       {new Date(log.created_at).toLocaleString()}
                     </TableCell>
-                    <TableCell>
-                      {log.actor_role}
+                    <TableCell style={{ overflowWrap: 'anywhere' }}>
+                      {log.actor_role === 'system' ? 'System' : (
+                        <>
+                          {(log.actor_id && actorLabels.get(log.actor_id)) || 'Actor unavailable'}
+                          <small style={{ display: 'block', color: 'var(--muted-foreground)' }}>
+                            {log.actor_role}
+                          </small>
+                        </>
+                      )}
                     </TableCell>
                     <TableCell>
                       {log.action}

@@ -79,6 +79,12 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
   await expect(page.getByRole('cell', { name: 'department.created' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'program.created' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'student.created' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Performed By' })).toBeVisible();
+  for (const action of ['department.created', 'program.created', 'student.created']) {
+    const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: action, exact: true }) });
+    await expect(row.getByRole('cell', { name: 'SPMIS Administrator admin' })).toBeVisible();
+  }
+  await expect(page.getByRole('cell', { name: 'Alex Reyes faculty' })).toBeVisible();
   await expect(page.getByText('Page 1 of 1 · 4 audit entries')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
 

@@ -5,6 +5,7 @@ const studentId = '45b54332-e470-4c21-a839-7428c4f6bf42';
 const programId = '8ef76d5f-e6b2-49aa-a627-171dee1b8b65';
 const departmentId = '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb';
 const ownerId = 'e48adc9e-1b79-4b92-9848-aa12b25d63d7';
+const adminId = 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab';
 const reviewWordLimit = 500;
 const onboardingUserId = '31300000-abcd-4000-8000-000000000011';
 const chatbotRateLimit = 3;
@@ -251,7 +252,7 @@ const facultyProfiles: MockFacultyProfile[] = [
     updated_at: now,
   },
   {
-    id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    id: adminId,
     email: 'admin@example.edu',
     full_name: 'SPMIS Administrator',
     department_id: departmentId,
@@ -306,7 +307,7 @@ function formatStudentFullName(student: {
 function recordAdminAudit(action: string, entityType: string, entityId: string, name: string) {
   auditLogs.push({
     id: crypto.randomUUID(),
-    actor_id: ownerId,
+    actor_id: adminId,
     actor_role: 'admin',
     action,
     entity_type: entityType,
