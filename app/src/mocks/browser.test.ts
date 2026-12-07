@@ -46,7 +46,7 @@ it('uses the counted roster handlers and shares state for Student detail and del
   const faculty = await fetch(origin + '/rest/v1/faculty_profiles?limit=1', { headers });
   expect(students.headers.get('Content-Range')).toBe('0-0/2');
   expect(await students.json()).toMatchObject([{ program_name: 'Bachelor of Science in Computer Science' }]);
-  expect(faculty.headers.get('Content-Range')).toBe('0-0/3');
+  expect(faculty.headers.get('Content-Range')).toBe('0-0/4');
   expect(await (await fetch(detail)).json()).toMatchObject({ id: studentId });
 
   const removed = await fetch(origin + '/rest/v1/student_profiles?id=eq.' + studentId, { method: 'DELETE' });

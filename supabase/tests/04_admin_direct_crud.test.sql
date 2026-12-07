@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(38);
+select plan(43);
 
 -- Capture exception hints without bypassing the caller's grants or RLS.
 create function pg_temp.faculty_delete_error(profile_id uuid)
@@ -117,6 +117,67 @@ select lives_ok(
   $$delete from public.faculty_profiles where email = 'new.faculty@example.test'$$,
   'admin can delete an unreferenced faculty profile'
 );
+
+set local role service_role;
+set local request.jwt.claim.sub = '';
+
+select lives_ok(
+  $$select * from public.decide_applications_transaction(
+    '30000000-0000-4000-8000-000000000004',
+    jsonb_build_object(
+      'decision', 'approve',
+      'application_ids', (
+        select jsonb_agg(id) from public.approval_queue_items
+        where type = 'faculty_account'
+          and status = 'pending'
+          and payload->>'email' = 'faculty.two@example.test'
+      )
+    )
+  )$$,
+  'service role approves the faculty account used by the deletion test'
+);
+
+select ok(
+  exists (
+    select 1
+    from public.faculty_profiles f
+    join public.approval_queue_items q on q.submitted_by = f.id
+    join public.notifications n on n.recipient_id = f.id
+      and n.payload->>'application_id' = q.id::text
+    where f.id = '30000000-0000-4000-8000-000000000005'
+      and f.status = 'active'
+      and q.status = 'approved'
+  ),
+  'approved faculty account has its decision notification'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+
+select lives_ok(
+  $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
+  'admin can delete approved faculty with an approval item and notification'
+);
+
+select ok(
+  exists (
+    select 1 from public.approval_queue_items
+    where type = 'faculty_account'
+      and payload->>'email' = 'faculty.two@example.test'
+      and submitted_by is null
+  ),
+  'deleting a faculty submitter preserves the queue item and clears submitted_by'
+);
+
+reset role;
+select is(
+  (select count(*) from public.notifications where recipient_id = '30000000-0000-4000-8000-000000000005'),
+  0::bigint,
+  'deleting the faculty profile cascades its notifications'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
 
 select is_empty(
   $$select id from public.faculty_profiles where email = 'new.faculty@example.test'$$,

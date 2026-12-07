@@ -64,7 +64,7 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
   );
   await deleteDialog.getByRole('button', { name: 'Confirm' }).click();
   expect((await deleteResponse).status()).toBe(409);
-  await expect(deleteDialog).toContainText('Cannot delete a student profile that still has reviews');
+  await expect(deleteDialog).toContainText('Cannot remove this student because it is still referenced by other records.');
   await expect(reviewedStudentRow).toBeVisible();
   await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
 
