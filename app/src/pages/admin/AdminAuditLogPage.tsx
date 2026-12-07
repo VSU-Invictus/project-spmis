@@ -61,15 +61,25 @@ export function AdminAuditLogPage() {
             <h1 className="ui-page-title" style={{ margin: '0 0 12px 0' }}>
               Audit Log
             </h1>
-            <Input
-              type="search"
-              label="Search by action or entity type"
-              value={search}
-              onChange={event => {
-                setSearch(event.target.value);
-                setPage(1);
-              }}
-            />
+            <div className="controls-container">
+              <div className="search-wrapper">
+                <svg className="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.3" />
+                  <path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+                </svg>
+                <Input
+                  className="search-input"
+                  type="search"
+                  aria-label="Search by action or entity type"
+                  placeholder="Search by action or entity type..."
+                  value={search}
+                  onChange={event => {
+                    setSearch(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </div>
+            </div>
           </div>
           <Button variant="secondary" disabled={isLoading || isFetching} onClick={() => refetch()}>
             Refresh Audit Logs
