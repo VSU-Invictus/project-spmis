@@ -8,7 +8,9 @@ main:is(.signin-page, .verification-page):has(> button.auth-theme-toggle) {
   inset-block-start: 16px;
   inset-inline-end: clamp(16px, 3vw, 24px);
   z-index: 2;
+  min-inline-size: 8rem;
   min-height: 36px;
+  justify-content: center;
 }
 
 .auth-theme-toggle:focus-visible {
