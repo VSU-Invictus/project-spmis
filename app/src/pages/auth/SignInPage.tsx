@@ -184,15 +184,15 @@ export default function SignInPage() {
 
   async function cancelRecoveryMode() {
     clearPasswordRecoveryPending();
+    if (supabase && hasSession) {
+      await supabase.auth.signOut();
+    }
+    setHasSession(false);
     setIsRecoveryMode(false);
     setNewPassword('');
     setConfirmPassword('');
     setFieldErrors({});
     setError('');
-    if (supabase && hasSession) {
-      await supabase.auth.signOut();
-      setHasSession(false);
-    }
     if (searchParams.has('mode')) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('mode');
@@ -306,7 +306,9 @@ export default function SignInPage() {
               </form>
             </div>
           )}
-          <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          {!isRecoveryMode && (
+            <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          )}
         </section>
       </div>
       <FooterNav className="signin-legal" />
