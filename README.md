@@ -150,7 +150,7 @@ The typed client is generated from the contract, not written by hand:
 npm --prefix app run contract:lint       # redocly lint contract/openapi.yaml
 npm --prefix app run contract:gen        # openapi-typescript → contract/generated/schema.d.ts
 npm --prefix app run contract:check      # fails if contract lint fails or generated output is stale
-npm --prefix app run contract:docs       # build the static Redoc bundle (app/public/docs/index.html)
+npm --prefix app run contract:docs       # build the static Redoc bundle (app/public/redoc-spec.html)
 ```
 `contract/generated/` is committed so a fresh clone type-checks without network access; `contract:check` in CI keeps it honest. Redoc is also served in-app at `/docs` while the dev server is running.
 
@@ -184,7 +184,7 @@ All frontend and contract scripts live in `app/package.json` (run from repo root
 | `npm --prefix app run contract:lint` | Lint `contract/openapi.yaml` (`redocly lint`) |
 | `npm --prefix app run contract:gen` | Regenerate `contract/generated/schema.d.ts` from `contract/openapi.yaml` |
 | `npm --prefix app run contract:check` | Fail if contract lint fails or `schema.d.ts` is stale |
-| `npm --prefix app run contract:docs` | Build the static Redoc bundle (`app/public/docs/index.html`) |
+| `npm --prefix app run contract:docs` | Build the static Redoc bundle (`app/public/redoc-spec.html`) |
 | `npm --prefix app run mock:server` | Start the local Prism mock server on `http://localhost:4010` |
 
 Backend & Edge Function commands (run from repo root):
@@ -216,7 +216,7 @@ app/
   package.json                   # frontend SPA & contract tooling scripts (npm --prefix app run ...)
   vite.config.ts                 # Vite + Vitest configuration
   public/
-    docs/index.html              # pre-built static Redoc bundle served at /docs
+    redoc-spec.html              # static Redoc asset embedded by the guarded /docs route
   src/
     main.tsx                     # app entry; mounts router and providers
     pages/
@@ -312,7 +312,7 @@ Two independent, complementary access paths — both respect the hide/delete exc
 A System Administrator can use both mining features but cannot author reviews (not a faculty member).
 
 ### Tags
-- Free-form. Tag input suggests existing tags and shows the normalized form as chips. Suggestion only — the set is never closed. On save, whitespace-tokenized, lowercased, and stored as normalized tag rows.
+- Free-form. Tag input suggests existing tags and shows the normalized form as chips. Suggestion only — the set is never closed. On save, comma-separated (trimmed, internal whitespace collapsed, lowercased, and deduplicated) and stored as normalized tag rows.
 
 ### Approval Workflow
 - One generic pending→approved/rejected shape covers four application types: faculty account, student registration, program proposal (new-program submissions **and** edit-requests to an existing program, distinguished within the type's `payload` — see §7), department proposal.
@@ -342,7 +342,7 @@ A System Administrator can use both mining features but cannot author reviews (n
 | StudentProfile | Basic student record; admin-direct or faculty-applied (physically verified off-system) |
 | Review | Free-text, tag-carrying assessment of one student by one faculty owner |
 | ReviewRevision | Append-only version/diff history for a Review, visible to all who can see the review |
-| ReviewTag | Normalized, lowercased, whitespace-tokenized tag linked to a Review |
+| ReviewTag | Normalized, lowercased, comma-separated tag (trimmed, internal whitespace collapsed, and deduplicated) linked to a Review |
 | ReviewEmbedding | De-identified vector representation of a Review's active text, used for AI retrieval; removed the instant its Review is hidden or deleted |
 | ReviewAttachment | File attached to a Review, stored in a Supabase Storage bucket; excluded from AI retrieval; follows the parent Review's lifecycle |
 | ApprovalQueueItem | Generic pending-application record: faculty account, student registration, program proposal, department proposal |
@@ -407,7 +407,7 @@ This is a lightweight starting point for migration authoring, not final DDL — 
 |---|---|---|
 | `id` | uuid, PK | |
 | `review_id` | uuid, FK → Review, not null | |
-| `tag` | text, not null | lowercased, whitespace-tokenized |
+| `tag` | text, not null | lowercased, comma-separated (trimmed, internal whitespace collapsed, and deduplicated) |
 
 **ReviewEmbedding**
 | Field | Type | Notes |
@@ -575,7 +575,7 @@ The AI features (embedding indexing + chatbot generation) call an external third
 - No automated profanity or content moderation filter in v1: consistent with the system's design principle that no one, including admins, has override power over review content — enforcement relies on faculty self-governance, the Terms & Conditions, and the audit trail, not technical filtering.
 
 ### Tag Handling
-Free-form. Tag input suggests existing tags and shows the normalized form as chips. Suggestion only — the set is never closed. On save, whitespace-tokenized, lowercased, and stored as normalized tag rows.
+Free-form. Tag input suggests existing tags and shows the normalized form as chips. Suggestion only — the set is never closed. On save, comma-separated (trimmed, internal whitespace collapsed, lowercased, and deduplicated) and stored as normalized tag rows.
 
 ### Approval Workflow & Notifications
 A single ApprovalQueueItem shape covers all four application types. Admin queue views support search plus checkbox-based bulk approve/reject. The submitting faculty member is notified of the outcome either way, with a reason on rejection, via the in-app mechanism described above.
@@ -647,7 +647,7 @@ Review attachments skip the Edge Function de-identification entirely. They are e
 8. Hiding a review is reversible by its owner and invisible to everyone else, including admins (who see only a metadata-level event in the audit log).
 9. Deleting a review is irreversible and invisible to everyone, including the owner and admins, through the application; content is retained at the database layer only — flagged: owner-side invisibility after delete is inferred from the hide/delete distinction rather than explicitly stated; confirm.
 10. Edit history on an active review is visible to every user who can view the review, not just the owner or admin.
-11. Reviews carry free-text plus optional whitespace-tokenized, lowercased, free-form tags; tags require no approval.
+11. Reviews carry free-text plus optional comma-separated, lowercased, free-form tags (trimmed, internal whitespace collapsed, and deduplicated); tags require no approval.
 12. Two access paths exist for mining review information — structured filters and an AI chatbot — both excluding hidden and deleted reviews identically.
 13. The AI chatbot is not scoped to a single student; it reasons across the entire visible corpus.
 14. All AI-facing text is de-identified via name-substring substitution against an internal opaque token before leaving the system, with reverse-mapping applied only to the final answer shown to an already-authorized viewer — see §9 for the mechanism and its documented limitations.
@@ -742,7 +742,7 @@ Do not promote a branch with failing checks or missing required approvals. If va
 `.github/workflows/ci.yml` runs five jobs on PRs and pushes to `main`, `staging`, `dev`, `feat/**`, `fix/**`, and `qa/**`:
 1. **`edge-functions` (Edge Function Tests):** Offline Deno unit tests (`deno test --cached-only --lock=deno.lock --allow-env --deny-net supabase/functions/**/*.test.ts`).
 2. **`database` (Database Migrations & pgTAP Tests):** Starts local Supabase (CLI `3.4.0`), applies all migrations, and runs `supabase test db` (pgTAP RLS, constraint, and transactional RPC suites).
-3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/public/docs/index.html` is up to date, and uploads the Redoc bundle artifact.
+3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/public/redoc-spec.html` is up to date, and uploads the Redoc bundle artifact.
 4. **`app` (Typecheck, Unit Tests & Build):** Runs `typecheck` (`tsc -b`), `test` (`vitest run`), and `build` (`vite build`) after `contract` passes.
 5. **`e2e` (Playwright E2E Tests):** Installs Chromium and runs `npm --prefix app run test:e2e` after `app` passes, uploading Playwright reports and traces on failure.
 

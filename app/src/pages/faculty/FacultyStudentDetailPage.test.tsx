@@ -126,6 +126,61 @@ describe('FacultyStudentDetailPage (#155)', () => {
     expect(screen.queryByRole('button', { name: 'Retry profile' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    {
+      label: 'Postgres 22P02 invalid UUID syntax error',
+      status: 400,
+      body: {
+        code: '22P02',
+        message: 'invalid input syntax for type uuid: "invalid-id"',
+        details: null,
+        hint: null,
+      },
+    },
+    {
+      label: '404 PGRST116 not-found error',
+      status: 404,
+      body: {
+        code: 'PGRST116',
+        message: 'The result contains 0 rows',
+        details: null,
+        hint: null,
+      },
+    },
+  ])('sanitizes $label into a clean "Student not found" state without raw DB diagnostics', async ({ status, body }) => {
+    server.use(
+      http.get('*/rest/v1/rpc/get_student_by_id', () => HttpResponse.json(body, { status }))
+    );
+
+    renderStudentDetailPage();
+
+    expect(await screen.findByRole('heading', { name: 'Student not found' })).toBeInTheDocument();
+    expect(screen.queryByText(/invalid input syntax for type uuid/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/22P02/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/PGRST116/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Retry profile' })).not.toBeInTheDocument();
+  });
+
+  it('sanitizes raw database errors in review edit history without leaking Postgres diagnostics', async () => {
+    server.use(
+      http.get('*/rest/v1/review_revisions', () =>
+        HttpResponse.json(
+          {
+            code: '22P02',
+            message: 'invalid input syntax for type uuid: "bad-review-id"',
+          },
+          { status: 400 }
+        )
+      )
+    );
+
+    renderStudentDetailPage();
+
+    expect(await screen.findByText('Unable to load edit history. Please try again later.')).toBeInTheDocument();
+    expect(screen.queryByText(/invalid input syntax for type uuid/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/22P02/i)).not.toBeInTheDocument();
+  });
+
   it.each(['', '/new-review'])('shows a readable profile error without automatic retries on the profile route%s', async (suffix) => {
     let shouldFail = true;
     const profileRequest = vi.fn(() => {
@@ -652,5 +707,48 @@ describe('FacultyStudentDetailPage (#155)', () => {
     expect(within(deleteDialog).getByText('Delete Review')).toBeInTheDocument();
     expect(within(deleteDialog).getByRole('button', { name: /confirm delete/i })).toHaveClass('modal-submit');
     expect(within(deleteDialog).queryByRole('button', { name: /cancel/i })).not.toBeInTheDocument();
+  });
+
+  it('shows "No review tags" when active reviews have empty tags and "No active reviews" when there are 0 active reviews (#320)', async () => {
+    server.use(
+      http.get('*/rest/v1/review_details', () =>
+        HttpResponse.json([
+          {
+            id: 'untagged-active-1',
+            student_id: studentId,
+            owner_id: ownerId,
+            author_name: 'Alex Reyes',
+            author_department_name: 'Computer Science',
+            body_text: 'Strong attendance in lab sessions.',
+            body_document: {
+              blocks: [{ type: 'paragraph', content: [{ text: 'Strong attendance in lab sessions.' }] }],
+            },
+            status: 'active',
+            tags: [],
+            attachments: [],
+            created_at: '2026-11-22T09:00:00.000Z',
+            updated_at: '2026-11-22T09:00:00.000Z',
+          },
+        ])
+      )
+    );
+
+    const { container, unmount } = renderStudentDetailPage();
+    expect(await screen.findByText('Strong attendance in lab sessions.')).toBeInTheDocument();
+
+    const basicTagsWithReview = container.querySelector('[data-student-tags]') as HTMLElement;
+    expect(within(basicTagsWithReview).getByText('No review tags')).toBeInTheDocument();
+    expect(within(basicTagsWithReview).queryByText('No active reviews')).not.toBeInTheDocument();
+    expect(screen.getByTestId('ai-review-count')).toHaveTextContent('1');
+
+    unmount();
+
+    server.use(http.get('*/rest/v1/review_details', () => HttpResponse.json([])));
+    const secondRender = renderStudentDetailPage();
+    expect(await screen.findByTestId('ai-review-count')).toHaveTextContent('0');
+
+    const basicTagsWithoutReviews = secondRender.container.querySelector('[data-student-tags]') as HTMLElement;
+    expect(within(basicTagsWithoutReviews).getByText('No active reviews')).toBeInTheDocument();
+    expect(within(basicTagsWithoutReviews).queryByText('No review tags')).not.toBeInTheDocument();
   });
 });

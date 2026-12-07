@@ -56,7 +56,7 @@ export default function DocsPage() {
 
   return (
     <iframe
-      src="/docs/index.html"
+      src="/redoc-spec.html"
       title="SPMIS API documentation"
       className="contract-docs-frame"
     />
