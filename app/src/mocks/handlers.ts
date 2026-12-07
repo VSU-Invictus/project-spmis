@@ -439,7 +439,21 @@ const reviewValidationError = (code: 'REVIEW_BODY_REQUIRED' | 'REVIEW_WORD_LIMIT
     { status: 422 },
   );
 
-export function auditLogHandler(origin = '*') {
+function auditLogSearch(expression: string | null) {
+  if (!expression) return () => true;
+
+  const filters = Array.from(
+    expression.matchAll(/(?:\(|,)(action|entity_type)\.imatch\."((?:\\.|[^"\\])*)"(?=,|\)$)/g),
+    ([, column, operand]) => ({
+      column: column as 'action' | 'entity_type',
+      pattern: new RegExp(operand.replace(/\\(["\\])/g, '$1'), 'i'),
+    }),
+  );
+  return (entry: Pick<(typeof auditLogs)[number], 'action' | 'entity_type'>) =>
+    filters.some(({ column, pattern }) => pattern.test(entry[column]));
+}
+
+export function auditLogHandler(origin = '*', entries: readonly (typeof auditLogs)[number][] = auditLogs) {
   return http.get(`${origin}/rest/v1/audit_log_entries`, async ({ request }) => {
     await delay(10);
     const { searchParams } = new URL(request.url);
@@ -447,7 +461,9 @@ export function auditLogHandler(origin = '*') {
     const limit = Number(searchParams.get('limit') ?? 20);
     const ascending = searchParams.get('order') === 'created_at.asc,id.asc';
     const exactCount = request.headers.get('Prefer')?.split(',').some(value => value.trim() === 'count=exact');
-    const records = auditLogs.filter(entry =>
+    const matchesSearch = auditLogSearch(searchParams.get('or'));
+    const records = entries.filter(entry =>
+      matchesSearch(entry) &&
       matches(entry.action, searchParams.get('action')) && matches(entry.actor_role, searchParams.get('actor_role')),
     ).sort((a, b) => {
       const dateOrder = Date.parse(a.created_at) - Date.parse(b.created_at);

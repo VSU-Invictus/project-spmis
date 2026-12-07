@@ -75,10 +75,27 @@ test('admin CRUD actions are recorded in the paginated audit log', async ({ page
   await page.getByRole('link', { name: 'Audit Log' }).click();
   expect((await auditLogResponse).status()).toBe(200);
   await expect(page).toHaveURL(/\/admin\/audit-logs$/);
-  await expect(page.getByRole('heading', { name: 'System Audit Trail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Audit Log', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'department.created' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'program.created' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'student.created' })).toBeVisible();
   await expect(page.getByText('Page 1 of 1 · 4 audit entries')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Next' })).toBeDisabled();
+
+  const search = page.getByRole('searchbox', { name: 'Search by action or entity type' });
+  await search.fill('department');
+  await expect(page.getByRole('cell', { name: 'department.created' })).toBeVisible();
+  await expect(page.getByText(/Page 1 of 1.*1 audit entry/)).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'program.created' })).toHaveCount(0);
+
+  const metadataHeader = page.getByRole('columnheader', { name: 'Event Metadata' });
+  const metadataCell = page.getByRole('row', { name: /department\.created/ }).getByRole('cell').last();
+  const themeToggle = page.getByRole('button', { name: 'Toggle theme' });
+  for (const theme of ['dark', 'light']) {
+    const root = page.locator('html');
+    if (await root.getAttribute('data-theme') !== theme) await themeToggle.click();
+    await expect(root).toHaveAttribute('data-theme', theme);
+    await expect(metadataHeader).toHaveCSS('text-align', 'center');
+    await expect(metadataCell).toHaveCSS('text-align', 'center');
+  }
 });

@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { SessionContext, type SessionContextValue } from '../../context/SessionContext';
 import { ThemeProvider } from '../../context/ThemeContext';
 import { waitForAuditLogMock } from '../../mocks/browser';
+import { auditLogHandler } from '../../mocks/handlers';
 import { server } from '../../mocks/server';
 import { AdminAuditLogPage } from './AdminAuditLogPage';
 import { AdminDashboardPage } from './AdminDashboardPage';
@@ -40,13 +41,13 @@ afterEach(() => {
   vi.mocked(waitForAuditLogMock).mockReset();
 });
 
-function renderDashboard() {
+function renderAdminRoutes(initialEntry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <SessionContext.Provider value={adminSession}>
         <ThemeProvider>
-          <MemoryRouter initialEntries={['/admin/dashboard']}>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <Routes>
               <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
               <Route path="/admin/audit-logs" element={<AdminAuditLogPage />} />
@@ -56,6 +57,10 @@ function renderDashboard() {
       </SessionContext.Provider>
     </QueryClientProvider>,
   );
+}
+
+function renderDashboard() {
+  renderAdminRoutes('/admin/dashboard');
   return within(screen.getByRole('complementary', { name: 'System Activity Log' }));
 }
 
@@ -65,7 +70,7 @@ it('uses the total from the existing audit fixture and preserves the full-log li
   const link = activity.getByRole('link', { name: /View All Logs/ });
   expect(link).toHaveAttribute('href', '/admin/audit-logs');
   fireEvent.click(link);
-  expect(await screen.findByRole('heading', { name: 'System Audit Trail' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Audit Log' })).toBeInTheDocument();
   expect(await screen.findByRole('cell', { name: 'review.created' })).toBeInTheDocument();
 });
 
@@ -102,6 +107,81 @@ it('shows audit skeletons on a cold load and keeps audit rows visible during Ref
     release();
   }
   await waitFor(() => expect(refresh).toBeEnabled());
+});
+
+const specialAction = 'audit.*_%,():[]+"\\';
+const auditFixtures = [
+  ['review.created', 'review'],
+  ['department.created', 'department'],
+  ['faculty_profile.created', 'faculty_profile'],
+  ['program.created', 'program'],
+  ['custom.created', 'constructor'],
+  ['record.updated', 'application'],
+  ['record.approved', 'application'],
+  ['record.rejected', 'application'],
+  ['record.deleted', 'application'],
+  ['record.opened', 'application'],
+  ['record.closed', 'application'],
+  [specialAction, 'review'],
+].map(([action, entity_type], index) => ({
+  id: String(index),
+  actor_id: adminSession.profile!.id,
+  actor_role: 'admin',
+  action,
+  entity_type,
+  entity_id: String(index),
+  metadata: { status: 'recorded' },
+  created_at: new Date(Date.UTC(2026, 11, 7, 12, 0, -index)).toISOString(),
+}));
+
+it('searches the full audit log by action or entity type and paginates the filtered results', async () => {
+  server.use(auditLogHandler('*', auditFixtures));
+  renderAdminRoutes('/admin/audit-logs');
+
+  const input = screen.getByRole('searchbox', { name: 'Search by action or entity type' });
+  const next = screen.getByRole('button', { name: 'Next' });
+  const rowsPerPage = screen.getByRole('combobox', { name: 'Rows per page' });
+  expect(await screen.findByText(/Page 1 of 3.*12 audit entries/)).toBeInTheDocument();
+  expect(screen.queryByRole('cell', { name: 'record.updated' })).not.toBeInTheDocument();
+  fireEvent.change(rowsPerPage, { target: { value: '10' } });
+  expect(await screen.findByText(/Page 1 of 2.*12 audit entries/)).toBeInTheDocument();
+  fireEvent.change(input, { target: { value: 'RECORD.UPDATED' } });
+  expect(await screen.findByRole('cell', { name: 'record.updated' })).toBeInTheDocument();
+  expect(await screen.findByText(/Page 1 of 1.*1 audit entry/)).toBeInTheDocument();
+  expect(rowsPerPage).toHaveValue('5');
+
+  fireEvent.change(input, { target: { value: 'application' } });
+  expect(await screen.findByText(/Page 1 of 2.*6 audit entries/)).toBeInTheDocument();
+  fireEvent.click(next);
+  expect(await screen.findByText(/Page 2 of 2.*6 audit entries/)).toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: 'record.closed' })).toBeInTheDocument();
+  expect(next).toBeDisabled();
+
+  fireEvent.change(input, { target: { value: specialAction } });
+  expect(await screen.findByRole('cell', { name: specialAction })).toBeInTheDocument();
+  expect(screen.getByText(/Page 1 of 1.*1 audit entry/)).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: 'record*' } });
+  expect(await screen.findByText('No matching audit entries')).toBeInTheDocument();
+  expect(screen.getByText('0 audit entries')).toBeInTheDocument();
+
+  fireEvent.change(input, { target: { value: '' } });
+  expect(await screen.findByText(/Page 1 of 3.*12 audit entries/)).toBeInTheDocument();
+  expect(screen.getByRole('cell', { name: 'review.created' })).toBeInTheDocument();
+});
+
+it('uses semantic entity badges and centers the metadata column', async () => {
+  server.use(auditLogHandler('*', auditFixtures));
+  renderAdminRoutes('/admin/audit-logs');
+
+  expect(await screen.findByRole('heading', { name: 'Audit Log' })).toBeInTheDocument();
+  expect(screen.getByRole('columnheader', { name: 'Event Metadata' })).toHaveClass('ui-table-heading-center');
+  await screen.findByRole('cell', { name: 'review.created' });
+  expect(screen.getByText('review', { exact: true })).toHaveClass('ui-badge--success');
+  expect(screen.getByText('department', { exact: true })).toHaveClass('ui-badge--purple');
+  expect(screen.getByText('faculty_profile', { exact: true })).toHaveClass('ui-badge--info');
+  expect(screen.getByText('program', { exact: true })).toHaveClass('ui-badge--cyan');
+  expect(screen.getByText('constructor', { exact: true })).toHaveClass('ui-badge--neutral');
 });
 
 it('keeps the Dashboard interactive while the audit worker is starting', async () => {

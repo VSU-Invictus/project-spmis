@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '../../components/navigation/AppShell';
 import {
   TableContainer,
@@ -12,18 +12,42 @@ import {
   useMinimumLoadingDuration,
   EmptyState,
   Badge,
+  type BadgeVariant,
   Button,
+  Input,
+  getAllowedPageSizes,
   TablePaginationFooter,
 } from '../../components/ui';
 import { useAuditLogPage } from '../../hooks/useAuditLogs';
 
+const entityBadges = new Map<string, BadgeVariant>([
+  ['application', 'rose'],
+  ['department', 'purple'],
+  ['faculty', 'info'],
+  ['faculty_profile', 'info'],
+  ['program', 'cyan'],
+  ['review', 'success'],
+  ['student', 'amber'],
+]);
+
 export function AdminAuditLogPage() {
+  const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
   const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } =
-    useAuditLogPage(pageSize, (page - 1) * pageSize);
+    useAuditLogPage(pageSize, (page - 1) * pageSize, search);
   const auditLogs = data?.entries;
   const isLoading = useMinimumLoadingDuration(isPending && data === undefined);
+
+  useEffect(() => {
+    if (!data || isPlaceholderData) return;
+    const allowedPageSizes = getAllowedPageSizes(data.total);
+    const maxPageSize = allowedPageSizes[allowedPageSizes.length - 1];
+    if (pageSize > maxPageSize) {
+      setPageSize(maxPageSize);
+      setPage(1);
+    }
+  }, [data, isPlaceholderData, pageSize]);
 
   return (
     <AppShell
@@ -33,13 +57,19 @@ export function AdminAuditLogPage() {
     >
       <div className="admin-page-intro-layout" style={{ paddingBottom: '8px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h1 className="ui-page-title" style={{ margin: '0 0 6px 0' }}>
-              System Audit Trail
+          <div style={{ flex: '1 1 260px', maxWidth: '400px', minWidth: 0 }}>
+            <h1 className="ui-page-title" style={{ margin: '0 0 12px 0' }}>
+              Audit Log
             </h1>
-            <p className="ui-page-subtitle" style={{ margin: 0, color: 'var(--muted-foreground, #64748b)', fontSize: '14px' }}>
-              Read-only immutable log of system events and metadata-only changes per SPMIS §9/§10.
-            </p>
+            <Input
+              type="search"
+              label="Search by action or entity type"
+              value={search}
+              onChange={event => {
+                setSearch(event.target.value);
+                setPage(1);
+              }}
+            />
           </div>
           <Button variant="secondary" disabled={isLoading || isFetching} onClick={() => refetch()}>
             Refresh Audit Logs
@@ -70,7 +100,7 @@ export function AdminAuditLogPage() {
                 <TableHead style={{ width: '120px' }}>Actor Role</TableHead>
                 <TableHead style={{ width: '180px' }}>Action</TableHead>
                 <TableHead style={{ width: '140px' }}>Entity Type</TableHead>
-                <TableHead>Event Metadata</TableHead>
+                <TableHead className="ui-table-heading-center">Event Metadata</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody aria-busy={isLoading || undefined}>
@@ -84,12 +114,14 @@ export function AdminAuditLogPage() {
                 </>
               )}
 
-              {!isLoading && (!auditLogs || auditLogs.length === 0) && (
+              {!isLoading && !isError && auditLogs?.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={5} style={{ padding: '36px 0', textAlign: 'center' }}>
                     <EmptyState
-                      title="No audit entries found"
-                      description="System activity and moderation events will be recorded here."
+                      title={search.trim() ? 'No matching audit entries' : 'No audit entries found'}
+                      description={search.trim()
+                        ? 'Try a different action or entity type.'
+                        : 'System activity and moderation events will be recorded here.'}
                     />
                   </TableCell>
                 </TableRow>
@@ -110,7 +142,7 @@ export function AdminAuditLogPage() {
                       {log.action}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="neutral">
+                      <Badge variant={entityBadges.get(log.entity_type) ?? 'neutral'}>
                         {log.entity_type}
                       </Badge>
                     </TableCell>
