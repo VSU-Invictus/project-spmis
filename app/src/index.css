@@ -410,6 +410,12 @@ code, kbd, samp, pre {
   padding-top: 11px;
 }
 
+/* Let the page scroll vertically while the table wrappers handle horizontal overflow. */
+.admin-taxonomy-management :is(.ui-table-wrap, .table-scroll),
+.admin-audit-table {
+  overflow-y: hidden;
+}
+
 .ui-heading-2 {
   font-family: var(--font-sans) !important;
   font-size: 1.375rem !important; /* 22px */

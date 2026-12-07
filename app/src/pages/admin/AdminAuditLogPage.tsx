@@ -102,7 +102,7 @@ export function AdminAuditLogPage() {
           </div>
         )}
 
-        <TableContainer>
+        <TableContainer className="admin-audit-table">
           <Table>
             <TableHeader>
               <TableRow>
