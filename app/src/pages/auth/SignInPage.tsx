@@ -10,6 +10,7 @@ import {
   supabase,
 } from '../../lib/supabase';
 import { FooterNav } from '../../components/navigation/FooterNav';
+import { AuthThemeToggle } from './AuthThemeToggle';
 import logo from '../../../../mockup/assets/icons/SPMIS.png';
 import lightLogo from './assets/SPMIS_LM.png';
 
@@ -248,6 +249,7 @@ export default function SignInPage() {
 
   return (
     <main className="signin-page auth-bg-grid">
+      <AuthThemeToggle />
       <div className="signin-layout">
         <section className="signin-brand" aria-label="About SPMIS">
           <img className="signin-logo" src={logo} alt="SPMIS — Student Profiling Management Information System" />

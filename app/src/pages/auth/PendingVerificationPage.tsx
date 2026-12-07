@@ -2,6 +2,7 @@ import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { FooterNav } from '../../components/navigation/FooterNav';
 import { useSession } from '../../context/SessionContext';
 import { supabase } from '../../lib/supabase';
+import { AuthThemeToggle } from './AuthThemeToggle';
 import { FacultyOnboardingForm } from './FacultyOnboardingForm';
 
 export default function PendingVerificationPage() {
@@ -12,7 +13,12 @@ export default function PendingVerificationPage() {
   const emailCooldown = searchParams.get('emailCooldown') === '1';
 
   if (loading) {
-    return <main className="verification-page auth-bg-pixel" aria-busy="true"><p>Checking your account…</p></main>;
+    return (
+      <main className="verification-page auth-bg-pixel" aria-busy="true">
+        <AuthThemeToggle />
+        <p>Checking your account…</p>
+      </main>
+    );
   }
 
   if (!session && !(mockRole && profile) && !signupPending) {
@@ -31,6 +37,7 @@ export default function PendingVerificationPage() {
   if (session && !profile) {
     return (
       <main className="verification-page auth-bg-pixel">
+        <AuthThemeToggle />
         <section className="verification-wrapper">
           <FacultyOnboardingForm />
           <button className="verification-back-button verification-back-button--secondary" type="button" onClick={() => void backToSignIn()}>
@@ -44,6 +51,7 @@ export default function PendingVerificationPage() {
 
   return (
     <main className="verification-page auth-bg-pixel">
+      <AuthThemeToggle />
       <section className="verification-wrapper" aria-labelledby="verification-title">
         <svg className="icon-clock" viewBox="0 0 64 64" fill="none" aria-hidden="true">
           <circle cx="32" cy="32" r="28" stroke="currentColor" strokeWidth="2.5" />
