@@ -1,4 +1,4 @@
-import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { useQueries, useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { apiClient, request } from '../lib/api';
 import type { operations, components } from '../../../contract/generated/schema';
 import { queryKeys } from './queryKeys';
@@ -7,11 +7,8 @@ import { countedPage } from '../lib/api/countedPage';
 export type ListFacultyParams = operations['listFaculty']['parameters']['query'];
 export type FacultyListItem = components['schemas']['FacultyProfile'];
 
-export function useFacultyList(
-  params?: ListFacultyParams,
-  options?: Omit<UseQueryOptions<FacultyListItem[], Error>, 'queryKey' | 'queryFn'>,
-) {
-  return useQuery({
+function facultyListQuery(params?: ListFacultyParams) {
+  return {
     queryKey: queryKeys.facultyProfiles(params as Record<string, unknown>),
     queryFn: async (): Promise<FacultyListItem[]> => {
       const result = await request(
@@ -19,7 +16,19 @@ export function useFacultyList(
       );
       return result ?? [];
     },
-    ...options,
+  };
+}
+
+export function useFacultyList(
+  params?: ListFacultyParams,
+  options?: Omit<UseQueryOptions<FacultyListItem[], Error>, 'queryKey' | 'queryFn'>,
+) {
+  return useQuery({ ...facultyListQuery(params), ...options });
+}
+
+export function useFacultyProfilesByIds(ids: readonly string[]) {
+  return useQueries({
+    queries: ids.map(id => facultyListQuery({ id: `eq.${id}` })),
   });
 }
 

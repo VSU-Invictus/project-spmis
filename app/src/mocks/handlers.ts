@@ -5,6 +5,7 @@ const studentId = '45b54332-e470-4c21-a839-7428c4f6bf42';
 const programId = '8ef76d5f-e6b2-49aa-a627-171dee1b8b65';
 const departmentId = '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb';
 const ownerId = 'e48adc9e-1b79-4b92-9848-aa12b25d63d7';
+const adminId = 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab';
 const reviewWordLimit = 500;
 const onboardingUserId = '31300000-abcd-4000-8000-000000000011';
 const chatbotRateLimit = 3;
@@ -261,7 +262,7 @@ const facultyProfiles: MockFacultyProfile[] = [
     updated_at: now,
   },
   {
-    id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    id: adminId,
     email: 'admin@example.edu',
     full_name: 'SPMIS Administrator',
     department_id: departmentId,
@@ -316,7 +317,7 @@ function formatStudentFullName(student: {
 function recordAdminAudit(action: string, entityType: string, entityId: string, name: string) {
   auditLogs.push({
     id: crypto.randomUUID(),
-    actor_id: ownerId,
+    actor_id: adminId,
     actor_role: 'admin',
     action,
     entity_type: entityType,
@@ -450,7 +451,21 @@ const reviewValidationError = (code: 'REVIEW_BODY_REQUIRED' | 'REVIEW_WORD_LIMIT
       { status: 422 },
   );
 
-export function auditLogHandler(origin = '*') {
+function auditLogSearch(expression: string | null) {
+  if (!expression) return () => true;
+
+  const filters = Array.from(
+    expression.matchAll(/(?:\(|,)(action|entity_type)\.imatch\."((?:\\.|[^"\\])*)"(?=,|\)$)/g),
+    ([, column, operand]) => ({
+      column: column as 'action' | 'entity_type',
+      pattern: new RegExp(operand.replace(/\\(["\\])/g, '$1'), 'i'),
+    }),
+  );
+  return (entry: Pick<(typeof auditLogs)[number], 'action' | 'entity_type'>) =>
+    filters.some(({ column, pattern }) => pattern.test(entry[column]));
+}
+
+export function auditLogHandler(origin = '*', entries: readonly (typeof auditLogs)[number][] = auditLogs) {
   return http.get(`${origin}/rest/v1/audit_log_entries`, async ({ request }) => {
     await delay(10);
     const { searchParams } = new URL(request.url);
@@ -458,7 +473,9 @@ export function auditLogHandler(origin = '*') {
     const limit = Number(searchParams.get('limit') ?? 20);
     const ascending = searchParams.get('order') === 'created_at.asc,id.asc';
     const exactCount = request.headers.get('Prefer')?.split(',').some(value => value.trim() === 'count=exact');
-    const records = auditLogs.filter(entry =>
+    const matchesSearch = auditLogSearch(searchParams.get('or'));
+    const records = entries.filter(entry =>
+      matchesSearch(entry) &&
       matches(entry.action, searchParams.get('action')) && matches(entry.actor_role, searchParams.get('actor_role')),
     ).sort((a, b) => {
       const dateOrder = Date.parse(a.created_at) - Date.parse(b.created_at);

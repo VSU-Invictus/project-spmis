@@ -17,8 +17,8 @@
 .signin-brand { display: flex; flex-direction: column; overflow: hidden; border-radius: 24px; padding: 36px 40px 32px; padding-right: 72px; background: radial-gradient(circle at 52% 54%, transparent 0 19%, rgba(255,255,255,.055) 19.1% 19.25%, transparent 19.35% 33%, rgba(255,255,255,.045) 33.1% 33.25%, transparent 33.35% 47%, rgba(255,255,255,.035) 47.1% 47.25%, transparent 47.35%), #2b2a27; }
 .signin-brand::after { position: absolute; inset: 0; content: ''; pointer-events: none; opacity: .22; background-image: radial-gradient(rgba(255,255,255,.13) .7px, transparent .8px); background-size: 9px 9px; mask-image: linear-gradient(transparent 45%, #000); }
 .signin-logo { position: relative; z-index: 1; display: block; align-self: flex-start; width: auto; height: var(--signin-logo-height, 56px); object-fit: contain; }
-/* Compensate for the light PNG's larger transparent margins. */
-.signin-page .signin-logo-light { display: none; height: calc(var(--signin-logo-height, 56px) * 1.02); }
+/* Compensate for the light PNG's margins without changing the layout height. */
+.signin-page .signin-logo-light { display: none; transform: scale(1.02); transform-origin: top left; }
 .signin-brand-copy { position: relative; z-index: 1; max-width: 24ch; margin: auto 0; padding: 24px 0; }
 .signin-brand-copy h1 { margin: 0 0 14px; color: #f6f3ef; font-size: clamp(1.75rem, 3vw, 2.75rem); font-weight: 700; line-height: 1.05; letter-spacing: -.03em; }
 .signin-brand-copy h1 span { color: #df7958; }
@@ -226,8 +226,6 @@ html[data-theme="light"] .signin-page .signin-field-error-icon {
 
 html[data-theme="light"] .signin-page .signin-notice { color: #376541; }
 
-html[data-theme="light"] .signin-page { padding: 20px; }
-
 html[data-theme="light"] .signin-page .signin-card { border-color: var(--border); }
 
 .signin-card::before,
@@ -248,14 +246,7 @@ html[data-theme="light"] .signin-page .signin-card { border-color: var(--border)
 
 html[data-theme="light"] .signin-page .signin-signup { border-color: color-mix(in srgb, var(--primary) 18%, var(--border)); }
 
-html[data-theme="light"] .signin-page .signin-legal {
-  position: static;
-  gap: 12px;
-  margin: 32px auto 0;
-  color: var(--muted-foreground);
-  font-size: 0.875rem;
-  font-weight: 400;
-}
+html[data-theme="light"] .signin-page .signin-legal { color: var(--muted-foreground); }
 
 html[data-theme="light"] .signin-page .signin-legal .dot { color: currentColor; }
 
@@ -271,8 +262,6 @@ html[data-theme="light"] .signin-page .signin-legal .dot { color: currentColor; 
   .signin-subtitle { margin-bottom: 24px; }
   .signin-legal { bottom: 22px; }
   .signin-legal, .auth-info-footer { font-size: 14px; }
-  html[data-theme="light"] .signin-page { padding: 16px; }
-  html[data-theme="light"] .signin-page .signin-layout { margin-block-start: 0; }
 }
 
 @media (max-width: 380px) { .signin-legal, .auth-info-footer { gap: 9px; font-size: 12px; } }

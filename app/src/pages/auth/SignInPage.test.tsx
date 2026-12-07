@@ -5,6 +5,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { ThemeProvider } from '../../context/ThemeContext';
 
 type AuthCallback = (event: AuthChangeEvent, session: Session | null) => void;
 
@@ -88,16 +89,44 @@ function LocationDisplay() {
 
 function renderSignIn(initialEntry = '/signin') {
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <LocationDisplay />
-      <Routes>
-        <Route path="/signin" element={<SignInPage />} />
-        <Route path="/signup" element={<SignUpPage />} />
-        <Route path="/pending-verification" element={<div data-testid="redirected-pending">Pending</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationDisplay />
+        <Routes>
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/pending-verification" element={<div data-testid="redirected-pending">Pending</div>} />
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>,
   );
 }
+
+it('switches theme with the keyboard and keeps it across auth navigation and a fresh mount', async () => {
+  const user = userEvent.setup();
+  const view = renderSignIn();
+  const darkToggle = screen.getByRole('button', { name: 'Dark Mode, switch to Light Mode' });
+
+  await user.tab();
+  expect(darkToggle).toHaveFocus();
+  await user.keyboard('[Space]');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  expect(localStorage.getItem('spmis-theme')).toBe('light');
+
+  await user.click(screen.getByRole('link', { name: /New here\? Sign Up/ }));
+  expect(await screen.findByRole('heading', { name: 'Create Account' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Light Mode, switch to Dark Mode' })).toBeVisible();
+  view.unmount();
+
+  renderSignIn('/signup');
+  const lightToggle = screen.getByRole('button', { name: 'Light Mode, switch to Dark Mode' });
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  await user.tab();
+  expect(lightToggle).toHaveFocus();
+  await user.keyboard('[Enter]');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  expect(localStorage.getItem('spmis-theme')).toBe('dark');
+});
 
 describe('SignInPage password recovery and session-only persistence (#248)', () => {
   it('routes authStorage to sessionStorage when "Keep me signed in on this device" is unchecked', async () => {

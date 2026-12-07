@@ -585,21 +585,21 @@ describe('contract MSW handlers', () => {
     expect(entries).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
           action: 'student.created',
           entity_type: 'student',
           entity_id: createdStudent.id,
           metadata: { name: 'QA Student' },
         }),
         expect.objectContaining({
-          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
           action: 'student.updated',
           entity_type: 'student',
           entity_id: createdStudent.id,
           metadata: { name: 'QA Updated' },
         }),
         expect.objectContaining({
-          actor_id: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
           action: 'student.deleted',
           entity_type: 'student',
           entity_id: createdStudent.id,

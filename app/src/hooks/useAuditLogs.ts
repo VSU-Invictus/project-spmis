@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { apiClient, request } from '../lib/api';
 import type { operations, components } from '../../../contract/generated/schema';
 import { queryKeys } from './queryKeys';
@@ -42,10 +42,15 @@ export interface AuditLogPage {
   total: number;
 }
 
-export function useAuditLogPage(limit: number, offset: number) {
-  const params = { limit, offset, order: 'created_at.desc,id.asc' } as const;
+export function useAuditLogPage(limit: number, offset: number, search = '') {
+  const term = search.trim();
+  // Escape the literal regex first, then quote it for PostgREST's OR parser.
+  const pattern = term.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+  const operand = `"${pattern.replace(/[\\"]/g, '\\$&')}"`;
+  const filter = term ? `(action.imatch.${operand},entity_type.imatch.${operand})` : undefined;
+  const params = { limit, offset, order: 'created_at.desc,id.asc', or: filter } as const;
   return useQuery({
-    queryKey: [...queryKeys.auditLogs(params), 'counted-page'],
+    queryKey: [...queryKeys.auditLogs(params), 'counted-page'] as const,
     queryFn: async (): Promise<AuditLogPage> => {
       await waitForAuditLogMock();
       let contentRange: string | null = null;
@@ -78,7 +83,8 @@ export function useAuditLogPage(limit: number, offset: number) {
       }
       return { entries, total };
     },
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1].or === filter ? previousData : undefined,
   });
 }
 

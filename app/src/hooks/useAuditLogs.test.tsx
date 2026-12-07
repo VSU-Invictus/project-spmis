@@ -14,13 +14,13 @@ afterEach(() => {
   vi.mocked(waitForAuditLogMock).mockReset();
 });
 
-function setup(limit = 5, offset = 0) {
+function setup(limit = 5, offset = 0, search = '') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: React.ReactNode }) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
-  return renderHook(({ pageOffset }) => useAuditLogPage(limit, pageOffset), {
-    initialProps: { pageOffset: offset }, wrapper,
+  return renderHook(({ pageOffset, term }) => useAuditLogPage(limit, pageOffset, term), {
+    initialProps: { pageOffset: offset, term: search }, wrapper,
   });
 }
 
@@ -65,9 +65,36 @@ it('keeps the previous page data while fetching a new page', async () => {
 
   const hook = setup();
   await waitFor(() => expect(hook.result.current.data?.total).toBe(12));
-  hook.rerender({ pageOffset: 5 });
+  hook.rerender({ pageOffset: 5, term: '' });
   await waitFor(() => expect(hook.result.current.isFetching).toBe(true));
   expect(hook.result.current.data).toEqual({ entries: rows(2), total: 12 });
   release();
   await waitFor(() => expect(hook.result.current.data?.entries).toEqual(rows(2, 5)));
+});
+
+it('counts filtered pages and never reuses placeholder rows from another search', async () => {
+  let release!: () => void;
+  const filteredResponse = new Promise<void>(resolve => { release = resolve; });
+  const seenFilters: (string | null)[] = [];
+  server.use(http.get('*/rest/v1/audit_log_entries', async ({ request }) => {
+    const params = new URL(request.url).searchParams;
+    const filter = params.get('or');
+    seenFilters.push(filter);
+    expect(request.headers.get('Prefer')).toBe('count=exact');
+    expect(params.get('order')).toBe('created_at.desc,id.asc');
+    if (filter) await filteredResponse;
+    return HttpResponse.json(rows(5), { headers: { 'Content-Range': filter ? '0-4/6' : '0-4/12' } });
+  }));
+
+  const hook = setup();
+  await waitFor(() => expect(hook.result.current.data?.total).toBe(12));
+  hook.rerender({ pageOffset: 0, term: ' Review ' });
+  try {
+    await waitFor(() => expect(seenFilters).toEqual([null, '(action.imatch."Review",entity_type.imatch."Review")']));
+    expect(hook.result.current.isPending).toBe(true);
+    expect(hook.result.current.data).toBeUndefined();
+  } finally {
+    release();
+  }
+  await waitFor(() => expect(hook.result.current.data?.total).toBe(6));
 });

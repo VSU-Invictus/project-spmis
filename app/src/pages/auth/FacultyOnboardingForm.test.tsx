@@ -10,6 +10,7 @@ import { http, HttpResponse } from 'msw';
 import type { Session } from '@supabase/supabase-js';
 import PendingVerificationPage from './PendingVerificationPage';
 import { SessionContext, type FacultyProfile, type SessionContextValue } from '../../context/SessionContext';
+import { ThemeProvider } from '../../context/ThemeContext';
 import { __resetMocks } from '../../mocks/handlers';
 import { server } from '../../mocks/server';
 
@@ -46,11 +47,30 @@ function renderPage(
   return render(
     <QueryClientProvider client={queryClient}>
       <Harness initialSession={initialSession} initialProfile={initialProfile}>
-        <MemoryRouter initialEntries={[initialEntry]}><PendingVerificationPage /></MemoryRouter>
+        <ThemeProvider>
+          <MemoryRouter initialEntries={[initialEntry]}><PendingVerificationPage /></MemoryRouter>
+        </ThemeProvider>
       </Harness>
     </QueryClientProvider>,
   );
 }
+
+it('uses the saved theme and can switch it on the pending verification screen', async () => {
+  const user = userEvent.setup();
+  localStorage.setItem('spmis-theme', 'light');
+  try {
+    renderPage(null, '/pending-verification?source=signup', null);
+    const toggle = screen.getByRole('button', { name: 'Light Mode, switch to Dark Mode' });
+    expect(toggle).toBeVisible();
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    await user.click(toggle);
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByRole('heading', { name: 'Account Pending Verification' })).toBeVisible();
+  } finally {
+    localStorage.removeItem('spmis-theme');
+    localStorage.removeItem('theme');
+  }
+});
 
 describe('Google OAuth faculty onboarding', () => {
   it('submits the registration and transitions to the pending verification screen', async () => {

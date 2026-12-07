@@ -134,15 +134,13 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   const departments = useDepartmentOptions();
   const programs = useApprovedProgramOptions();
   const hasPendingApplications = (applications.data?.length ?? 0) > 0;
-  const isReferenceLoading =
-    hasPendingApplications &&
-    (type === 'student'
-      ? programs.isPending || programs.isFetching
-      : type === 'faculty'
-      ? departments.isPending || departments.isFetching || faculty.isPending || faculty.isFetching
-      : faculty.isPending || faculty.isFetching);
+  const references = type === 'student' ? [programs] : type === 'faculty' ? [departments, faculty] : [faculty];
+  const isReferenceLoading = hasPendingApplications &&
+    references.some(query => query.isPending && query.data === undefined);
+  const isRefreshing = applications.isFetching ||
+    (hasPendingApplications && references.some(query => query.isFetching));
   const isLoading = useMinimumLoadingDuration(
-    applications.isPending || applications.isFetching || isReferenceLoading
+    (applications.isPending && applications.data === undefined) || isReferenceLoading
   );
   const rows = useMemo<QueueRow[]>(() => (applications.data ?? []).map(item => {
     const person = faculty.data?.find(entry => entry.id === item.submitted_by);
@@ -182,6 +180,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   const [decisionError, setDecisionError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const pending = decision.isPending;
+  const decisionsDisabled = pending || isLoading || isRefreshing || applications.isError;
   useEffect(() => {
     if (!toast) return;
     const timer = window.setTimeout(() => setToast(null), 3000);
@@ -250,7 +249,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   }, [filteredRows, pending, rejectionAnchor]);
 
   const toggleRow = (row: QueueRow) => {
-    if (submitting.current || rejectionIds || !isActionable(row)) return;
+    if (submitting.current || decisionsDisabled || rejectionIds || !isActionable(row)) return;
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(row.id)) next.delete(row.id);
@@ -260,7 +259,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   };
 
   const toggleAllVisible = () => {
-    if (submitting.current || rejectionIds) return;
+    if (submitting.current || decisionsDisabled || rejectionIds) return;
     if (allVisibleChecked) {
       setSelected((prev) => {
         const next = new Set(prev);
@@ -277,7 +276,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   };
 
   const decide = async (action: 'approve' | 'reject', ids: string[], reason?: string) => {
-    if (submitting.current) return;
+    if (submitting.current || isRefreshing) return;
     setDecisionError(null);
     setToast(null);
     const parsed = approvalDecisionSchema.safeParse(action === 'approve'
@@ -314,7 +313,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
     <div className={`queue-container queue-${type} queue-embedded-workspace ${isModal ? 'is-modal' : ''}`}>
       <main className="section-container">
         {decisionError && !rejectionIds && <Alert variant="warning" title="Decision could not be confirmed" description={decisionError} />}
-        {decisionError && <Button variant="outline" disabled={pending || isLoading} onClick={() => void applications.refetch()}>Refresh queue</Button>}
+        {decisionError && <Button variant="outline" disabled={pending || isLoading || isRefreshing} onClick={() => void applications.refetch()}>Refresh queue</Button>}
         {applications.isError && <><Alert variant="warning" title={applications.error.message} description={applications.error instanceof ApiRequestError ? applications.error.hint ?? '' : ''} />
           <Button variant="outline" onClick={() => void applications.refetch()}>Retry applications</Button></>}
         {referenceError && <><Alert variant="warning" title="Some reference details are unavailable" description={referenceError.message} />
@@ -418,7 +417,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
                     aria-label="Select all rows"
                     checked={allVisibleChecked}
                     indeterminate={someVisibleChecked}
-                    disabled={pending || Boolean(rejectionIds) || isLoading || applications.isError || !actionableVisibleRows.length}
+                    disabled={decisionsDisabled || Boolean(rejectionIds) || !actionableVisibleRows.length}
                     onChange={toggleAllVisible}
                   />
                 </div>
@@ -473,7 +472,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
                             isRowCheckbox
                             aria-label={`Select application: ${row.cells.name || row.cells.program || row.cells.department || row.id}`}
                             checked={checked}
-                            disabled={pending || Boolean(rejectionIds) || !enabled}
+                            disabled={decisionsDisabled || Boolean(rejectionIds) || !enabled}
                             onChange={() => toggleRow(row)}
                           />
                         </div>
@@ -489,7 +488,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
                       </div>
 
                       {rejectionIds && rejectionAnchor === row.id && <RejectionRow asTableRow={false} bulkCount={rejectionIds.length}
-                        pending={pending} error={decisionError} onCancel={closeRejection}
+                        pending={pending || isRefreshing} error={decisionError} onCancel={closeRejection}
                         onConfirm={reason => void decide('reject', rejectionIds, reason)} />}
                     </Fragment>
                   );
@@ -526,7 +525,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
                 <Button
                   variant="approve"
                   hasSelection={!isLoading && selected.size > 0}
-                  disabled={pending || isLoading || Boolean(rejectionIds) || !selected.size || applications.isError}
+                  disabled={decisionsDisabled || Boolean(rejectionIds) || !selected.size}
                   onClick={() => void decide('approve', [...selected])}
                 >
                   Approve
@@ -535,7 +534,7 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
                   variant="reject"
                   hasSelection={!isLoading && selected.size > 0}
                   ref={rejectTrigger}
-                  disabled={pending || isLoading || Boolean(rejectionIds) || !selected.size || applications.isError}
+                  disabled={decisionsDisabled || Boolean(rejectionIds) || !selected.size}
                   onClick={() => {
                     const anchor = paginatedRows.find(row => selected.has(row.id));
                     if (!anchor) { setDecisionError('Select an application on this page.'); return; }
