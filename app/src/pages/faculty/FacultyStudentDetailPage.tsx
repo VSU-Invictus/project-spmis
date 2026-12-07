@@ -34,6 +34,23 @@ import './FacultyStudentDetailPage.css';
 
 const studentIdSchema = z.uuid();
 const slowLoadingDelay = 8000;
+const RAW_POSTGRES_UUID_SYNTAX_PATTERN = /invalid input syntax for type uuid/i;
+
+function isStudentNotFoundOrInvalidUuidError(error: Error | null): boolean {
+  if (!error) return false;
+  if (error instanceof ApiRequestError) {
+    if (error.code === '22P02' || error.code === 'PGRST116' || error.code === 'NOT_FOUND') {
+      return true;
+    }
+    if (error.status === 404) {
+      return true;
+    }
+    if (error.details && RAW_POSTGRES_UUID_SYNTAX_PATTERN.test(error.details)) {
+      return true;
+    }
+  }
+  return RAW_POSTGRES_UUID_SYNTAX_PATTERN.test(error.message);
+}
 
 function shouldRetryRead(failureCount: number, error: Error) {
   const status = error instanceof ApiRequestError ? error.status : undefined;
@@ -94,7 +111,7 @@ function buildAiReviewSummary(
 }
 
 function ReviewRevisionsSection({ reviewId }: { reviewId: string }) {
-  const { data: revisions, isPending, isError, error } = useReviewRevisions({
+  const { data: revisions, isPending, isError } = useReviewRevisions({
     review_id: `eq.${reviewId}`,
     order: 'edited_at.desc,id.asc',
   });
@@ -110,7 +127,7 @@ function ReviewRevisionsSection({ reviewId }: { reviewId: string }) {
         {isPending && <small className="muted">Loading edit history…</small>}
         {isError && (
           <small style={{ color: 'var(--destructive)' }}>
-            Unable to load edit history: {error?.message}
+            Unable to load edit history. Please try again later.
           </small>
         )}
         {!isPending && !isError && revisionCount === 0 && (
@@ -226,7 +243,12 @@ export function FacultyStudentDetailPage() {
       }
     },
     onError: (err) => {
-      if (err instanceof ApiRequestError) {
+      if (isStudentNotFoundOrInvalidUuidError(err)) {
+        setActionError({
+          message: 'Unable to update this review because the record reference is invalid or no longer available.',
+          hint: 'Refresh the page and try again.',
+        });
+      } else if (err instanceof ApiRequestError) {
         setActionError({
           code: err.code,
           message: err.message,
@@ -281,6 +303,13 @@ export function FacultyStudentDetailPage() {
       <EmptyState
         title="Invalid student link"
         description="Go back to the student directory and open the profile from there."
+      />
+    );
+  } else if (studentQuery.isError && isStudentNotFoundOrInvalidUuidError(studentQuery.error)) {
+    studentFeedback = (
+      <EmptyState
+        title="Student not found"
+        description="This student record could not be found or the link is invalid. Return to the student directory to select a valid student."
       />
     );
   } else if (studentQuery.isError) {

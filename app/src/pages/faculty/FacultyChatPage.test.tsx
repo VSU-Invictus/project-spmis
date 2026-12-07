@@ -103,6 +103,22 @@ describe('FacultyChatPage (#156)', () => {
     expect(screen.getByRole('link', { name: 'Browse Student' })).toHaveAttribute('href', '/faculty/students');
   });
 
+  it('renders zero student reference cards or student profile deep links on initial welcome load', async () => {
+    renderFacultyChat('faculty', 'active');
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /AI Chat Assistant/i })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByRole('complementary', { name: /referenced student/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /view full profile/i })).not.toBeInTheDocument();
+
+    const studentDetailLinks = screen
+      .getAllByRole('link')
+      .filter((link) => /^\/faculty\/students\/.+/.test(link.getAttribute('href') ?? ''));
+    expect(studentDetailLinks).toHaveLength(0);
+  });
+
   it('blocks pending faculty and displays access restriction alert', async () => {
     renderFacultyChat('faculty', 'pending');
 
