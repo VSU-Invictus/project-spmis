@@ -2,16 +2,19 @@
 import '@testing-library/jest-dom/vitest';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { http, HttpResponse } from 'msw';
 import { AdminStudentsPage } from './AdminStudentsPage';
 import { AdminFacultyPage } from './AdminFacultyPage';
 import { AdminTaxonomyManagementPage } from './AdminTaxonomyManagementPage';
+import { AdminApprovalQueuePage } from './AdminApprovalQueuePage';
+import { QueueModalHost } from '../../components/queue-modal/QueueModalHost';
 import { SessionProvider, useSession, type FacultyProfile } from '../../context/SessionContext';
 import { ThemeProvider } from '../../context/ThemeContext';
+import { queryKeys } from '../../hooks/queryKeys';
 import { __resetMocks } from '../../mocks/handlers';
 import { server } from '../../mocks/server';
 
@@ -51,12 +54,12 @@ function AdminBootstrapper({ children }: { children: ReactNode }) {
 function renderAdminPage(page: ReactNode, initialEntry: string) {
   const queryClient = new QueryClient({
     defaultOptions: {
-      queries: { retry: false },
+      queries: { retry: false, refetchOnMount: false },
       mutations: { retry: false },
     },
   });
 
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <SessionProvider>
         <AdminBootstrapper>
@@ -67,7 +70,94 @@ function renderAdminPage(page: ReactNode, initialEntry: string) {
       </SessionProvider>
     </QueryClientProvider>,
   );
+  return { ...view, queryClient };
 }
+
+describe('Admin table loading', () => {
+  it.each([
+    { empty: false, visibleText: 'Juan' },
+    { empty: true, visibleText: 'No students yet' },
+  ])('keeps cached roster content on revisit and during refresh (empty: $empty)', async ({ empty, visibleText }) => {
+    const user = userEvent.setup();
+    const endpoint = '*/rest/v1/rpc/search_students';
+    if (empty) {
+      server.use(http.get(endpoint, () => HttpResponse.json([], { headers: { 'Content-Range': '*/0' } })));
+    }
+    const { queryClient, container } = renderAdminPage(
+      <>
+        <Link to="/admin/students">Open roster</Link>
+        <Link to="/admin/other">Leave roster</Link>
+        <Routes>
+          <Route path="/admin/students" element={<AdminStudentsPage />} />
+          <Route path="/admin/other" element={<h1>Other page</h1>} />
+        </Routes>
+      </>,
+      '/admin/students',
+    );
+
+    expect(await screen.findByText(visibleText)).toBeVisible();
+    await user.click(screen.getByRole('link', { name: 'Leave roster' }));
+    expect(screen.queryByText(visibleText)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Open roster' }));
+    expect(screen.getByText(visibleText)).toBeVisible();
+    expect(container.querySelector('.skeleton-row')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Leave roster' }));
+
+    let finishRefresh!: () => void;
+    const response = new Promise<void>(resolve => { finishRefresh = resolve; });
+    server.use(http.get(endpoint, async () => {
+      await response;
+      return HttpResponse.json([], { headers: { 'Content-Range': '*/0' } });
+    }));
+    let refresh!: Promise<void>;
+    act(() => {
+      refresh = queryClient.invalidateQueries({ queryKey: [queryKeys.searchStudents()[0]], refetchType: 'all' });
+    });
+    try {
+      await user.click(screen.getByRole('link', { name: 'Open roster' }));
+      expect(screen.getByText(visibleText)).toBeVisible();
+      expect(container.querySelector('.skeleton-row')).not.toBeInTheDocument();
+    } finally {
+      finishRefresh();
+      await act(async () => { await refresh; });
+    }
+    expect(await screen.findByText('No students yet')).toBeVisible();
+  });
+
+  it.each([false, true])('keeps queue rows visible and decisions disabled during refresh (modal: %s)', async isModal => {
+    const { container, queryClient } = isModal
+      ? renderAdminPage(<QueueModalHost />, '/admin/faculty?queue=faculty')
+      : renderAdminPage(<AdminApprovalQueuePage />, '/admin/applications');
+    const applicant = 'Example Faculty Applicant Two';
+    expect(await screen.findByText(applicant)).toBeVisible();
+    const selection = screen.getByRole('checkbox', { name: `Select application: ${applicant}` });
+    expect(selection).toBeEnabled();
+    await userEvent.click(selection);
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve).toBeEnabled();
+
+    let finishRefresh!: () => void;
+    const response = new Promise<void>(resolve => { finishRefresh = resolve; });
+    server.use(http.get('*/rest/v1/approval_queue_items', async () => {
+      await response;
+      return HttpResponse.json([]);
+    }));
+    let refresh!: Promise<void>;
+    act(() => {
+      refresh = queryClient.invalidateQueries({ queryKey: [queryKeys.approvalQueueItems()[0]] });
+    });
+    try {
+      await waitFor(() => expect(approve).toBeDisabled());
+      expect(selection).toBeDisabled();
+      expect(screen.getByText(applicant)).toBeVisible();
+      expect(container.querySelector('.skeleton-row')).not.toBeInTheDocument();
+    } finally {
+      finishRefresh();
+      await act(async () => { await refresh; });
+    }
+    expect(await screen.findByText('No pending faculty applications')).toBeVisible();
+  });
+});
 
 describe('Admin roster footers', () => {
   it('shows the M1 version label without legal links on the Student Roster', async () => {

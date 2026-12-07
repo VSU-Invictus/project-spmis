@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { delay, http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -67,6 +67,41 @@ it('uses the total from the existing audit fixture and preserves the full-log li
   fireEvent.click(link);
   expect(await screen.findByRole('heading', { name: 'System Audit Trail' })).toBeInTheDocument();
   expect(await screen.findByRole('cell', { name: 'review.created' })).toBeInTheDocument();
+});
+
+it('shows audit skeletons on a cold load and keeps audit rows visible during Refresh', async () => {
+  const activity = renderDashboard();
+  await activity.findByText('Showing 1 of 1 log');
+
+  let release!: () => void;
+  let response = new Promise<void>(resolve => { release = resolve; });
+  server.use(http.get('*/rest/v1/audit_log_entries', async () => {
+    await response;
+    return HttpResponse.json([
+      { id: 'audit-test', action: 'review.created', entity_type: 'review', actor_role: 'faculty', created_at: '2026-10-26T00:00:00Z' },
+    ], { headers: { 'Content-Range': '0-0/1' } });
+  }));
+  fireEvent.click(activity.getByRole('link', { name: /View All Logs/ }));
+  try {
+    expect(await screen.findByText(/Loading audit entries/)).toBeInTheDocument();
+    expect(screen.getByRole('table').querySelector('.skeleton-row')).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'review.created' })).not.toBeInTheDocument();
+  } finally {
+    release();
+  }
+  expect(await screen.findByRole('cell', { name: 'review.created' })).toBeInTheDocument();
+
+  response = new Promise<void>(resolve => { release = resolve; });
+  const refresh = screen.getByRole('button', { name: 'Refresh Audit Logs' });
+  fireEvent.click(refresh);
+  try {
+    await waitFor(() => expect(refresh).toBeDisabled());
+    expect(screen.getByRole('cell', { name: 'review.created' })).toBeInTheDocument();
+    expect(screen.getByRole('table').querySelector('.skeleton-row')).not.toBeInTheDocument();
+  } finally {
+    release();
+  }
+  await waitFor(() => expect(refresh).toBeEnabled());
 });
 
 it('keeps the Dashboard interactive while the audit worker is starting', async () => {

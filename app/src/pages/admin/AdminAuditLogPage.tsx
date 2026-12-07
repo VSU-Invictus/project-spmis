@@ -20,10 +20,10 @@ import { useAuditLogPage } from '../../hooks/useAuditLogs';
 export function AdminAuditLogPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
-  const { data, isPending, isFetching, isError, error, refetch } =
+  const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } =
     useAuditLogPage(pageSize, (page - 1) * pageSize);
   const auditLogs = data?.entries;
-  const isLoading = useMinimumLoadingDuration(isPending || isFetching);
+  const isLoading = useMinimumLoadingDuration(isPending && data === undefined);
 
   return (
     <AppShell
@@ -41,7 +41,7 @@ export function AdminAuditLogPage() {
               Read-only immutable log of system events and metadata-only changes per SPMIS §9/§10.
             </p>
           </div>
-          <Button variant="secondary" disabled={isLoading} onClick={() => refetch()}>
+          <Button variant="secondary" disabled={isLoading || isFetching} onClick={() => refetch()}>
             Refresh Audit Logs
           </Button>
         </div>
@@ -129,7 +129,7 @@ export function AdminAuditLogPage() {
           pageSize={pageSize}
           onPageSizeChange={size => { setPageSize(size); setPage(1); }}
           onPageChange={setPage}
-          isLoading={isLoading}
+          isLoading={isLoading || isPlaceholderData}
           entityName="audit entries"
           singularEntityName="audit entry"
         />
