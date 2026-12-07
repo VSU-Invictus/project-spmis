@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(43);
+select plan(46);
 
 -- Capture exception hints without bypassing the caller's grants or RLS.
 create function pg_temp.faculty_delete_error(profile_id uuid)
@@ -151,12 +151,46 @@ select ok(
   'approved faculty account has its decision notification'
 );
 
+reset role;
+insert into public.audit_log_entries (id, actor_id, actor_role, action, entity_type, entity_id)
+values (
+  '90000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000005',
+  'faculty',
+  'review.deleted',
+  'review',
+  '30000000-0000-4000-8000-000000000015'
+);
+
 set local role authenticated;
 set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
 
 select lives_ok(
   $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
-  'admin can delete approved faculty with an approval item and notification'
+  'admin can delete approved faculty referenced by audit history, an approval item, and a notification'
+);
+
+select is_empty(
+  $$select id from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
+  'faculty profile with audit history is removed'
+);
+
+select results_eq(
+  $$select actor_id, actor_role, action from public.audit_log_entries
+    where id = '90000000-0000-4000-8000-000000000005'$$,
+  $$values ('30000000-0000-4000-8000-000000000005'::uuid, 'faculty'::text, 'review.deleted'::text)$$,
+  'the historical audit entry retains its actor ID, role, and action'
+);
+
+select ok(
+  exists (
+    select 1 from public.audit_log_entries
+    where entity_id = '30000000-0000-4000-8000-000000000005'
+      and action = 'faculty_profile.deleted'
+      and actor_id = '30000000-0000-4000-8000-000000000004'
+      and actor_role = 'admin'
+  ),
+  'the faculty deletion has its own audit entry attributed to the admin'
 );
 
 select ok(

@@ -60,15 +60,7 @@ isOneToOne: false
                   Update: {
                     "action"?: string,"actor_id"?: string | null,"actor_role"?: string,"created_at"?: string,"entity_id"?: string,"entity_type"?: string,"id"?: string,"metadata"?: Json | null
                   }
-                  Relationships: [
-                    {
-      foreignKeyName: "audit_log_entries_actor_id_fkey"
-      columns: ["actor_id"]
-isOneToOne: false
-      referencedRelation: "faculty_profiles"
-      referencedColumns: ["id"]
-    }
-                  ]
+                  Relationships: []
                 },"departments": {
                   Row: {
                     "created_at": string,"id": string,"name": string,"proposed_by": string | null,"status": string,"updated_at": string
