@@ -39,10 +39,12 @@ interface MockApprovalItem {
 interface MockBackendState {
   facultyProfiles: MockFacultyProfile[];
   approvalQueue: MockApprovalItem[];
-  protectedApiSuccesses: string[];
-  reviewCreateCalls: number;
-  adminAuditSuccesses: number;
-  studentSearchSuccesses: number;
+  protectedApiAttempts: string[];
+  adminApiAttempts: string[];
+  facultyReviewAttempts: string[];
+  reviewCreateAttempts: number;
+  adminAuditAttempts: number;
+  studentSearchAttempts: number;
 }
 
 function makeJwt(sub: string, email: string): string {
@@ -105,10 +107,12 @@ function createInitialState(): MockBackendState {
         decided_at: null,
       },
     ],
-    protectedApiSuccesses: [],
-    reviewCreateCalls: 0,
-    adminAuditSuccesses: 0,
-    studentSearchSuccesses: 0,
+    protectedApiAttempts: [],
+    adminApiAttempts: [],
+    facultyReviewAttempts: [],
+    reviewCreateAttempts: 0,
+    adminAuditAttempts: 0,
+    studentSearchAttempts: 0,
   };
 }
 
@@ -267,13 +271,40 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
       return;
     }
 
+    const isOwnProfileLookup = pathname === '/rest/v1/rpc/get_own_profile' && method === 'GET';
+
+    // Record protected endpoint attempts BEFORE returning stubbed 401/403 responses
+    // so unauthorized client requests are actually caught by assertions.
+    if (!isOwnProfileLookup || !caller) {
+      state.protectedApiAttempts.push(`${method} ${pathname}`);
+    }
+    if (pathname === '/rest/v1/rpc/search_students' && method === 'GET') {
+      state.studentSearchAttempts += 1;
+    }
+    if (pathname === '/rest/v1/audit_log_entries' && method === 'GET') {
+      state.adminAuditAttempts += 1;
+    }
+    if (
+      pathname === '/rest/v1/audit_log_entries' ||
+      pathname === '/rest/v1/approval_queue_items' ||
+      pathname === '/functions/v1/approvals'
+    ) {
+      state.adminApiAttempts.push(`${method} ${pathname}`);
+    }
+    if (pathname === '/rest/v1/review_details' || pathname === '/functions/v1/reviews') {
+      state.facultyReviewAttempts.push(`${method} ${pathname}`);
+    }
+    if (pathname === '/functions/v1/reviews' && method === 'POST') {
+      state.reviewCreateAttempts += 1;
+    }
+
     // All /rest/v1/* and /functions/v1/* routes below require authentication.
     if (!caller) {
       await json(401, { code: 'UNAUTHORIZED', message: 'Authentication is required.' });
       return;
     }
 
-    if (pathname === '/rest/v1/rpc/get_own_profile' && method === 'GET') {
+    if (isOwnProfileLookup) {
       await json(200, caller);
       return;
     }
@@ -283,8 +314,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
         await json(403, { code: 'FORBIDDEN', message: 'Active account required.' });
         return;
       }
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
-      state.studentSearchSuccesses += 1;
       await json(200, STUDENTS, { 'content-range': `0-${STUDENTS.length - 1}/${STUDENTS.length}` });
       return;
     }
@@ -296,7 +325,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
       }
       const targetId = url.searchParams.get('p_student_id');
       const student = STUDENTS.find((entry) => entry.id === targetId) ?? null;
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
       await json(200, student);
       return;
     }
@@ -325,7 +353,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
         await json(403, { code: 'FORBIDDEN', message: 'Active faculty required.' });
         return;
       }
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
       await json(200, []);
       return;
     }
@@ -339,7 +366,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
       const filtered = idFilter?.startsWith('eq.')
         ? state.facultyProfiles.filter((entry) => entry.id === idFilter.slice(3))
         : state.facultyProfiles;
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
       const range = filtered.length ? `0-${filtered.length - 1}/${filtered.length}` : '*/0';
       await json(200, filtered, { 'content-range': range });
       return;
@@ -357,7 +383,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
         if (statusFilter?.startsWith('eq.') && item.status !== statusFilter.slice(3)) return false;
         return true;
       });
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
       await json(200, filtered);
       return;
     }
@@ -387,7 +412,6 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
         }
         decided.push(item);
       }
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
       await json(200, decided);
       return;
     }
@@ -397,14 +421,11 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
         await json(403, { code: 'FORBIDDEN', message: 'Admin role required.' });
         return;
       }
-      state.protectedApiSuccesses.push(`${method} ${pathname}`);
-      state.adminAuditSuccesses += 1;
       await json(200, [], { 'content-range': '*/0' });
       return;
     }
 
     if (pathname === '/functions/v1/reviews' && method === 'POST') {
-      state.reviewCreateCalls += 1;
       await json(403, { code: 'FORBIDDEN', message: 'Only active faculty may create reviews.' });
       return;
     }
@@ -429,22 +450,22 @@ async function clearBrowserAuth(page: Page): Promise<void> {
 }
 
 test.describe('Auth & Role Guards E2E (#229)', () => {
-  test('Step 1: unauthenticated visitors are redirected to /signin from faculty and admin routes with no protected API calls succeeding', async ({ page }) => {
+  test('Step 1: unauthenticated visitors are redirected to /signin from faculty and admin routes with zero protected API attempts', async ({ page }) => {
     const state = createInitialState();
     await installAuthRoleGuardRoutes(page, state);
 
     await page.goto('/faculty/students');
     await expect(page).toHaveURL(/\/signin\?redirect=%2Ffaculty%2Fstudents$/);
     await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
-    expect(state.protectedApiSuccesses).toEqual([]);
+    expect(state.protectedApiAttempts).toEqual([]);
 
     await page.goto('/admin/dashboard');
     await expect(page).toHaveURL(/\/signin\?redirect=%2Fadmin%2Fdashboard$/);
     await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
-    expect(state.protectedApiSuccesses).toEqual([]);
+    expect(state.protectedApiAttempts).toEqual([]);
   });
 
-  test('Step 2: pending faculty users are blocked from /faculty/students and /admin/dashboard and see the pending state with zero student or admin records', async ({ page }) => {
+  test('Step 2: pending faculty users are blocked from /faculty/students and /admin/dashboard and see the pending state with zero protected API attempts', async ({ page }) => {
     const state = createInitialState();
     await installAuthRoleGuardRoutes(page, state);
 
@@ -457,13 +478,13 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
     await expect(page).toHaveURL(/\/pending-verification$/);
     await expect(page.getByRole('heading', { name: 'Account Pending Verification' })).toBeVisible();
     await expect(page.getByText('Maria Santos')).not.toBeVisible();
-    expect(state.studentSearchSuccesses).toBe(0);
+    expect(state.studentSearchAttempts).toBe(0);
 
     await page.goto('/admin/dashboard');
     await expect(page).toHaveURL(/\/pending-verification$/);
     await expect(page.getByRole('heading', { name: 'Account Pending Verification' })).toBeVisible();
-    expect(state.adminAuditSuccesses).toBe(0);
-    expect(state.protectedApiSuccesses).toEqual([]);
+    expect(state.adminAuditAttempts).toBe(0);
+    expect(state.protectedApiAttempts).toEqual([]);
   });
 
   test('Steps 3 & 4: admin approves pending faculty on /admin/faculty, then newly approved faculty loads /faculty/students and is blocked from /admin/dashboard', async ({ page }) => {
@@ -502,7 +523,8 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
 
     // Step 4: Newly approved faculty user signs in, loads /faculty/students, and is blocked from /admin/dashboard.
     await clearBrowserAuth(page);
-    state.adminAuditSuccesses = 0;
+    state.adminAuditAttempts = 0;
+    state.adminApiAttempts = [];
 
     await signInViaUi(page, PENDING_EMAIL);
     await expect(page).toHaveURL(/\/faculty\/dashboard$/);
@@ -520,7 +542,8 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
 
     await page.goto('/admin/dashboard');
     await expect(page).toHaveURL(/\/faculty\/dashboard$/);
-    expect(state.adminAuditSuccesses).toBe(0);
+    expect(state.adminAuditAttempts).toBe(0);
+    expect(state.adminApiAttempts).toEqual([]);
   });
 
   test('Step 5: authenticated admin navigating directly to /faculty/students/<id>/new-review is blocked from composing a review', async ({ page }) => {
@@ -534,6 +557,7 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
     await expect(page).toHaveURL(/\/admin\/dashboard$/);
     await expect(page.getByRole('heading', { name: /Write a review/i })).not.toBeVisible();
     await expect(page.getByRole('button', { name: /Publish Review/i })).not.toBeVisible();
-    expect(state.reviewCreateCalls).toBe(0);
+    expect(state.reviewCreateAttempts).toBe(0);
+    expect(state.facultyReviewAttempts).toEqual([]);
   });
 });

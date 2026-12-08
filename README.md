@@ -752,7 +752,7 @@ Do not promote a branch with failing checks or missing required approvals. If va
 2. **`database` (Database Migrations & pgTAP Tests):** Starts local Supabase (CLI `3.4.0`), applies all migrations, and runs `supabase test db` (pgTAP RLS, constraint, and transactional RPC suites).
 3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/server/redoc-spec.html` is up to date, and uploads the Redoc bundle artifact.
 4. **`app` (Typecheck, Unit Tests & Build):** Runs `typecheck` (`tsc -b`), `test` (`vitest run`), and `build` (`vite build`) after `contract` passes.
-5. **`e2e` (Playwright E2E Tests):** Installs Chromium and runs `npm --prefix app run test:e2e` after `app` passes, uploading Playwright reports and traces on failure.
+5. **`e2e` (Playwright E2E Tests):** Installs Chromium and runs `npm --prefix app run test:e2e` after `app` passes, uploading Playwright reports and traces on failure. The Playwright E2E suite runs against stubbed API routes to verify browser workflows and client-side route guards deterministically; real database RLS enforcement is covered by the pgTAP suite in the `database` job.
 
 ## 14. Deployment
 - **Live Staging Deployment:** [https://project-spmis-two.vercel.app/](https://project-spmis-two.vercel.app/)
