@@ -315,7 +315,7 @@ test('chat opens real student profiles through Browse Student', async ({ page })
   await expect(basicInformation.getByText(studentProfile.student_id_number, { exact: true })).toBeVisible();
 });
 
-test('chat cites active review evidence and reports when no evidence matches', async ({ page }) => {
+test('chat renders assistant replies for evidence and no-evidence states', async ({ page }) => {
   await page.goto('/faculty/chat');
   await expect(page.getByRole('heading', { name: 'AI Chat Assistant' })).toBeVisible();
 
