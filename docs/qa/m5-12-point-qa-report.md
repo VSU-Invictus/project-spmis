@@ -14,8 +14,8 @@
 | 1 | Direct Load & Hard Refresh (Deep-Link Routing) | PASS | PASS | PASS | — |
 | 2 | Role & Authorization Guard | **FAIL** (`/docs` bypass) | PARTIAL (FK delete) | PARTIAL (pending faculty) | Done — [#314](https://github.com/VSU-Invictus/project-spmis/issues/314), [#319](https://github.com/VSU-Invictus/project-spmis/issues/319) |
 | 3 | Real Live Data (No Mock Leaks) | PASS | PASS | **FAIL** (Chat fixed card) | Done — [#313](https://github.com/VSU-Invictus/project-spmis/issues/313), [#317](https://github.com/VSU-Invictus/project-spmis/issues/317) |
-| 4 | Loading States | PASS | PASS *(minor flicker)* | PARTIAL | Done — [#311](https://github.com/VSU-Invictus/project-spmis/issues/311) |
-| 5 | Empty States | PASS *(Auth scope)* | PASS | PARTIAL | — |
+| 4 | Loading States | PASS | PASS *(minor flicker)* | PARTIAL | Done — [#311](https://github.com/VSU-Invictus/project-spmis/issues/311), [#321](https://github.com/VSU-Invictus/project-spmis/issues/321) |
+| 5 | Empty States | PASS *(Auth scope)* | PASS | PARTIAL | Done — [#320](https://github.com/VSU-Invictus/project-spmis/issues/320) |
 | 6 | Error States & Inline Validation | PARTIAL (email signup 403) | PASS *(Admin scope)* | **FAIL** (`AI_PROVIDER_ERROR`) | — |
 | 7 | Core CRUD & End-to-End Persistence | PARTIAL (hash strip / recovery) | PARTIAL (FK delete) | PARTIAL (review lifecycle) | Done — [#316](https://github.com/VSU-Invictus/project-spmis/issues/316) |
 | 8 | Responsive Layout & Overflow | PASS | PASS | **FAIL** (`Clear filters` overlap) | Done — [#318](https://github.com/VSU-Invictus/project-spmis/issues/318) |
