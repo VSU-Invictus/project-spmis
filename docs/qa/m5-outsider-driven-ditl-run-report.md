@@ -47,3 +47,13 @@ These are observations from one run, not confirmed defects. GitHub statuses were
 | No real student data in staging | Undocumented |
 
 Before Run #2, reproduce and resolve confirmed blockers, deploy the fixes, and document evidence for the no-real-data check. Then repeat the full multi-role cycle without team intervention and attach the final scribe log and clean-run result to Issue #233.
+
+# Issue #233 — DITL Run #2 Scribe Report
+
+- **Run date:** 2026-12-08
+- **Status:** [Complete or Incomplete] — [clean-run acceptance not achieved]
+- **Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app/
+- **Driver:** -- (outsider)
+- **Scribe:** @dollyraexe (non-intervening)
+- **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
+- **Environment:** Deployed preview with hosted Supabase; existing historical data. Evidence for the no-real-data DoD check is undocumented.
