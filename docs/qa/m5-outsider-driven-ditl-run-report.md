@@ -79,7 +79,7 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 | Faculty registration | No difficulties were encountered. | None |
 | Admin approval and faculty login | The driver had to search all the way to the last entry because the newest faculty registration was added to the end of the queue. | None |
 | Student proposal/registration | The driver clicked the search bar before finding the button for adding a student. This had no impact, as it is normal to explore the interface before finding a button. She may have been a little anxious knowing that we were watching her. | None |
-| Faculty reviews | - | - |
+| Faculty reviews | No issues were observed. | None |
 | AI Chat | - | - |
 | Full profile | - | - |
 | Audit Log | - | - |
