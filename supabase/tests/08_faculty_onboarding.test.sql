@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(28);
+select plan(32);
 
 -- Synthetic database fixtures only. Real registration and invitation use Supabase Auth APIs.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
@@ -10,7 +10,9 @@ insert into auth.users (id, aud, role, email, email_confirmed_at) values
   ('31300000-abcd-4000-8000-000000000002', 'authenticated', 'authenticated', 'invalid-department-213@example.test', now()),
   ('31300000-abcd-4000-8000-000000000003', 'authenticated', 'authenticated', 'email-only-213@example.test', now()),
   ('31300000-abcd-4000-8000-000000000004', 'authenticated', 'authenticated', 'unconfirmed-295@example.test', null),
-  ('31300000-abcd-4000-8000-000000000005', 'authenticated', 'authenticated', 'auto-confirmed-unverified@example.test', now());
+  ('31300000-abcd-4000-8000-000000000005', 'authenticated', 'authenticated', 'auto-confirmed-unverified@example.test', now()),
+  ('31300000-abcd-4000-8000-000000000006', 'authenticated', 'authenticated', 'google-missing-claim@example.test', now()),
+  ('31300000-abcd-4000-8000-000000000007', 'authenticated', 'authenticated', 'google-false-claim@example.test', now());
 insert into auth.identities (provider_id, user_id, identity_data, provider)
 select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true), 'google'
 from auth.users where id in ('31300000-abcd-4000-8000-000000000001', '31300000-abcd-4000-8000-000000000002');
@@ -20,6 +22,12 @@ from auth.users where id = '31300000-abcd-4000-8000-000000000003';
 insert into auth.identities (provider_id, user_id, identity_data, provider)
 select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', false), 'email'
 from auth.users where id = '31300000-abcd-4000-8000-000000000005';
+insert into auth.identities (provider_id, user_id, identity_data, provider)
+select id::text, id, jsonb_build_object('sub', id::text, 'email', email), 'google'
+from auth.users where id = '31300000-abcd-4000-8000-000000000006';
+insert into auth.identities (provider_id, user_id, identity_data, provider)
+select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', false), 'google'
+from auth.users where id = '31300000-abcd-4000-8000-000000000007';
 
 set local role anon;
 
@@ -48,6 +56,10 @@ select throws_ok($$select * from public.get_faculty_onboarding_departments('3130
   '42501', 'A verified account is required for faculty onboarding.', 'unconfirmed identity cannot load onboarding choices');
 select throws_ok($$select * from public.get_faculty_onboarding_departments('31300000-abcd-4000-8000-000000000005')$$,
   '42501', 'A verified account is required for faculty onboarding.', 'email identity with email_verified=false cannot load onboarding choices');
+select throws_ok($$select * from public.get_faculty_onboarding_departments('31300000-abcd-4000-8000-000000000006')$$,
+  '42501', 'A verified account is required for faculty onboarding.', 'google identity missing email_verified claim cannot load onboarding choices');
+select throws_ok($$select * from public.get_faculty_onboarding_departments('31300000-abcd-4000-8000-000000000007')$$,
+  '42501', 'A verified account is required for faculty onboarding.', 'google identity with email_verified=false cannot load onboarding choices');
 
 select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000002', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-999999999999')$$, '23514', 'The faculty department must be approved.', 'invalid department rejects registration');
 
@@ -57,6 +69,8 @@ select is((select count(*) from public.approval_queue_items where submitted_by =
 
 select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000004', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'unconfirmed identity cannot self-register');
 select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000005', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'email identity with email_verified=false cannot self-register');
+select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000006', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'google identity missing email_verified claim cannot self-register');
+select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000007', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'google identity with email_verified=false cannot self-register');
 
 select lives_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000003', ' Synthetic Email Faculty ', '10000000-0000-4000-8000-000000000001')$$, 'verified email/password account completes pending onboarding');
 
