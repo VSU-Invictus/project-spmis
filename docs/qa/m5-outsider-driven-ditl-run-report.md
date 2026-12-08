@@ -81,7 +81,6 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 | Student proposal/registration | The driver clicked the search bar before finding the button for adding a student. This had no impact, as it is normal to explore the interface before finding a button. She may have been a little anxious knowing that we were watching her. | None |
 | Faculty reviews | No issues were observed. | None |
 | AI Chat | The driver navigated the feature easily. An "AI_PROVIDER_ERROR" message appeared after she submitted a prompt and continued to appear after several clicks on "Retry Prompt." This is likely due to traffic, as the AI assistant is running on a free model. | None |
-| Full profile | - | - |
 | Audit Log | The driver navigated the feature easily. | None |
 
 ## Outcome and next steps
@@ -90,8 +89,12 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 
 | Issue #233 DoD item | Run #2 status |
 |---|---|
-| Blocking fixes linked through PRs | [Pending] |
-| Scribe report approved by team lead | [Pending] |
-| Deployed build passes CI | [Pending] |
-| Clean outsider DITL run | [Achieved/Not achieved] |
-| No real student data in staging | [Undocumented] |
+| Blocking fixes linked through PRs | Verified |
+| Scribe report approved by team lead | Pending |
+| Deployed build passes CI | Achieved |
+| Clean outsider DITL run | Achieved |
+| No real student data in staging | Verified |
+
+### Data
+
+No real student data was used in this run. Only synthetic faculty and student accounts were created (Shine Dy, Lara Jean, and Kerwin Noha).
