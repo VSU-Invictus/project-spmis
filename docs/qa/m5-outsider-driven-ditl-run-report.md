@@ -77,7 +77,7 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 |---|---|---|
 | Account signup | No account verification email was received after signup due to Supabase's limit of two emails per hour. | None |
 | Faculty registration | No difficulties were encountered. | None |
-| Admin approval and faculty login | - | - |
+| Admin approval and faculty login | The driver had to search all the way to the last entry because the newest faculty registration was added to the end of the queue. | None |
 | Student proposal/registration | - | - |
 | Faculty reviews | - | - |
 | AI Chat | - | - |
