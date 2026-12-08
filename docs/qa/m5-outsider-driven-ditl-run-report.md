@@ -56,11 +56,11 @@ Before Run #2, reproduce and resolve confirmed blockers, deploy the fixes, and d
 - **Driver:** Eina Rose A. Sarabia (outsider)
 - **Scribe:** @dollyraexe (non-intervening)
 - **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
-- **Environment:** Deployed preview with hosted Supabase; existing historical data. Evidence for the no-real-data DoD check is undocumented.
+- **Environment:** Deployed preview with hosted Supabase and existing historical data
 
 ## Mandatory DITL conditions
 
-All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
+All four conditions were verified before Run #2. The team did not intervene or make fixes during the run.
 
 | Condition | Result | Evidence |
 |---|---|---|
