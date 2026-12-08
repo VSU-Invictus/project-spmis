@@ -16,30 +16,26 @@ function ConfigurationError() {
   );
 }
 
+function DocsLoadError() {
+  return (
+    <main className="contract-auth-page" role="alert">
+      <Card className="contract-auth-card">
+        <CardContent>
+          <TypographyHeading level={1}>Documentation unavailable</TypographyHeading>
+          <TypographyText variant="muted">Unable to load the API documentation. Refresh the page to try again.</TypographyText>
+        </CardContent>
+      </Card>
+    </main>
+  );
+}
+
 export default function DocsPage() {
   const [sessionState, setSessionState] = useState<
     'loading' | 'authenticated' | 'anonymous' | 'unconfigured'
   >(import.meta.env.DEV ? 'authenticated' : 'loading');
+  const [accessToken, setAccessToken] = useState<string | null>(null);
   const [docHtml, setDocHtml] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (sessionState !== 'authenticated') {
-      setDocHtml(null);
-      return;
-    }
-
-    let active = true;
-    void import('./redoc-spec.html?raw')
-      .then((mod) => {
-        if (active) setDocHtml(mod.default);
-      })
-      .catch(() => {
-        if (active) setDocHtml(null);
-      });
-    return () => {
-      active = false;
-    };
-  }, [sessionState]);
+  const [docError, setDocError] = useState(false);
 
   useEffect(() => {
     if (import.meta.env.DEV || !supabase) {
@@ -51,15 +47,31 @@ export default function DocsPage() {
 
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active) return;
-      setSessionState(error || !data.session ? 'anonymous' : 'authenticated');
+      if (error || !data.session?.access_token) {
+        setAccessToken(null);
+        setSessionState('anonymous');
+      } else {
+        setAccessToken(data.session.access_token);
+        setSessionState('authenticated');
+      }
     }).catch(() => {
-      if (active) setSessionState('anonymous');
+      if (active) {
+        setAccessToken(null);
+        setSessionState('anonymous');
+      }
     });
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (active) setSessionState(session ? 'authenticated' : 'anonymous');
+      if (!active) return;
+      if (session?.access_token) {
+        setAccessToken(session.access_token);
+        setSessionState('authenticated');
+      } else {
+        setAccessToken(null);
+        setSessionState('anonymous');
+      }
     });
 
     return () => {
@@ -68,11 +80,53 @@ export default function DocsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (sessionState !== 'authenticated') {
+      setDocHtml(null);
+      setDocError(false);
+      return;
+    }
+    if (!import.meta.env.DEV && !accessToken) {
+      return;
+    }
+
+    let active = true;
+    setDocError(false);
+
+    const headers: HeadersInit = accessToken ? { Authorization: `Bearer ${accessToken}` } : {};
+
+    void fetch(new URL('/api/docs', window.location.origin), { headers })
+      .then(async (response) => {
+        if (!active) return;
+        if (response.status === 401 || response.status === 403) {
+          setDocHtml(null);
+          setSessionState('anonymous');
+          return;
+        }
+        if (!response.ok) {
+          setDocError(true);
+          return;
+        }
+        const html = await response.text();
+        if (active) setDocHtml(html);
+      })
+      .catch(() => {
+        if (active) {
+          setDocError(true);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [sessionState, accessToken]);
+
   if (sessionState === 'unconfigured') return <ConfigurationError />;
   if (sessionState === 'loading') return <main className="contract-auth-page" aria-busy="true"><TypographyText>Checking session...</TypographyText></main>;
   if (sessionState === 'anonymous') {
     return <Navigate to="/signin?redirect=%2Fdocs" replace />;
   }
+  if (docError) return <DocsLoadError />;
   if (!docHtml) {
     return <main className="contract-auth-page" aria-busy="true"><TypographyText>Loading documentation...</TypographyText></main>;
   }

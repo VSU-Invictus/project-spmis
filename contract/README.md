@@ -9,7 +9,7 @@
 - **Contract `v2.0.0` breaking provisioning change (`#213`):** Direct profile insertion (`createFacultyByAdmin`) now links existing Auth identities only and no longer provisions missing `auth.users` rows. New faculty accounts use `completeFacultyOnboarding` (verified Google OAuth self-registration) or `inviteFaculty` (Admin invitation via `auth.admin.inviteUserByEmail`), both creating a `pending` faculty profile and approval queue item.
 - **Change Control Policy:**
   1. Neither Frontend nor Backend may unilaterally add, rename, or remove endpoints, parameters, or schema fields.
-  2. Any required contract change after the freeze must be proposed in a dedicated PR editing `contract/openapi.yaml`, regenerating `contract/generated/schema.d.ts` (`npm --prefix app run contract:gen`) and `app/src/routes/docs/redoc-spec.html` (`npm --prefix app run contract:docs`), and updating `docs/contract-decisions.md`.
+  2. Any required contract change after the freeze must be proposed in a dedicated PR editing `contract/openapi.yaml`, regenerating `contract/generated/schema.d.ts` (`npm --prefix app run contract:gen`) and `app/server/redoc-spec.html` (`npm --prefix app run contract:docs`), and updating `docs/contract-decisions.md`.
   3. Breaking contract changes must use the `feat(contract)!:` or `contract!:` conventional commit prefix, bump `info.version` in `contract/openapi.yaml`, and receive explicit review approval from **both** Frontend and Backend leads plus the Project Manager before merging.
 
 ---
@@ -43,7 +43,7 @@ npm --prefix app run mock:server
 
 - **Pinned Tooling:** `@redocly/cli` (`2.71.0`), `openapi-typescript` (`7.13.0`), and `@stoplight/prism-cli` (`5.16.0`) are pinned in `app/package.json`.
 - **Type Generation (`contract:gen` & `contract:check`):** Uses `--default-non-nullable=false` so schema defaults do not turn optional request fields (such as rich-text `bold`/`italic` and chat `history`) into required TypeScript properties. `contract:check` lints the spec and regenerates types in a temporary directory to fail CI if `contract/generated/schema.d.ts` is stale.
-- **Redoc Documentation (`contract:docs`):** Writes the static Redoc bundle to `app/src/routes/docs/redoc-spec.html`, lazy-imported into `<iframe srcDoc>` by `/docs` only after Supabase session authentication resolves (redirecting unauthenticated users to `/signin?redirect=%2Fdocs`) and uploaded as a CI build artifact. Keeping the file outside `app/public/` ensures Vercel does not serve `/redoc-spec.html` as a public static asset.
+- **Redoc Documentation (`contract:docs`):** Writes the static Redoc bundle to `app/server/redoc-spec.html` (outside both `app/public/` and `app/src/`), served exclusively through the authenticated `/api/docs` Vercel Serverless Function (`app/api/docs.ts`, which verifies the caller's Supabase JWT against `/auth/v1/user`) and rendered into `<iframe srcDoc>` by `/docs`. Also uploaded as a CI build artifact.
 - **Lint Ignore Rules (`.redocly.lint-ignore.yaml`):** Records only the three intentional internal entity schemas required by Issue #3 (`ReviewTag`, internal `ReviewEmbedding`, and internal `ReviewAttachment`). Public review responses expose `ReviewAttachmentMetadata`, which omits internal Storage object keys.
 
 ---
