@@ -75,7 +75,7 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 
 | Workflow | Observation and impact | Issue and triage |
 |---|---|---|
-| Signup terms | - | - |
+| Account signup | No account verification email was received after signup due to Supabase's limit of two emails per hour. | None |
 | Faculty registration | - | - |
 | Admin approval and faculty login | - | - |
 | Student proposal/registration | - | - |
