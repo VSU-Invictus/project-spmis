@@ -63,6 +63,9 @@ export function useAuditLogPage(limit: number, offset: number, search = '') {
       // Accept count metadata only when it describes this exact page. Some mock
       // servers return a static Content-Range unrelated to the requested slice.
       const range = /^((\d+)-(\d+)|\*)\/(\d+)$/.exec(contentRange ?? '');
+      // When a full page has missing or inconsistent metadata, expose at least
+      // one additional item so pagination can still advance to older entries.
+      const fallbackTotal = entries.length === limit ? offset + limit + 1 : offset + entries.length;
       let total: number;
       if (range?.[1] === '*' && entries.length === 0) {
         const reportedTotal = Number(range[4]);
@@ -75,11 +78,11 @@ export function useAuditLogPage(limit: number, offset: number, search = '') {
         const reportedTotal = Number(range[4]);
         const consistent = start === offset && end - start + 1 === entries.length &&
           end < reportedTotal && reportedTotal >= offset + entries.length;
-        total = consistent ? reportedTotal : offset + entries.length;
+        total = consistent ? reportedTotal : fallbackTotal;
       } else {
         // This is a lower-bound total; never walk the full audit table just to
         // manufacture an exact count when the server omits/reports bad metadata.
-        total = offset + entries.length;
+        total = fallbackTotal;
       }
       return { entries, total };
     },

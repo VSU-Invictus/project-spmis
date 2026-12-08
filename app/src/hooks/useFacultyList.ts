@@ -1,4 +1,4 @@
-import { useQueries, useQuery, type UseQueryOptions } from '@tanstack/react-query';
+import { useQuery, type UseQueryOptions } from '@tanstack/react-query';
 import { apiClient, request } from '../lib/api';
 import type { operations, components } from '../../../contract/generated/schema';
 import { queryKeys } from './queryKeys';
@@ -27,8 +27,11 @@ export function useFacultyList(
 }
 
 export function useFacultyProfilesByIds(ids: readonly string[]) {
-  return useQueries({
-    queries: ids.map(id => facultyListQuery({ id: `eq.${id}` })),
+  const uniqueSorted = [...new Set(ids)].sort();
+  const idFilter = uniqueSorted.length > 0 ? `in.(${uniqueSorted.join(',')})` : undefined;
+  return useQuery({
+    ...facultyListQuery(idFilter ? { id: idFilter } : undefined),
+    enabled: uniqueSorted.length > 0,
   });
 }
 

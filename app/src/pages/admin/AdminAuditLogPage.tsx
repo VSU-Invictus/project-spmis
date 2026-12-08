@@ -31,30 +31,44 @@ const entityBadges = new Map<string, BadgeVariant>([
   ['student', 'amber'],
 ]);
 
+const AUDIT_SEARCH_DEBOUNCE_MS = 250;
+
 export function AdminAuditLogPage() {
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed) {
+      setDebouncedSearch('');
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(search);
+    }, AUDIT_SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
   const { data, isPending, isFetching, isPlaceholderData, isError, error, refetch } =
-    useAuditLogPage(pageSize, (page - 1) * pageSize, search);
+    useAuditLogPage(pageSize, (page - 1) * pageSize, debouncedSearch);
   const auditLogs = data?.entries;
   const isLoading = useMinimumLoadingDuration(isPending && data === undefined);
   const actorIds = [...new Set(auditLogs?.flatMap(log =>
     log.actor_role !== 'system' && log.actor_id ? [log.actor_id] : [],
   ))];
   const actorProfiles = useFacultyProfilesByIds(actorIds);
-  const actorLabels = new Map(actorIds.map((id, index) => {
-    const lookup = actorProfiles[index];
-    const fullName = lookup.isSuccess
-      ? lookup.data.find(profile => profile.id === id)?.full_name.trim()
-      : undefined;
-    return [id, fullName || (lookup.isPending ? 'Loading actor…' : 'Actor unavailable')];
+  const profileById = new Map(actorProfiles.data?.map(profile => [profile.id, profile.full_name.trim()]));
+  const actorLabels = new Map(actorIds.map(id => {
+    const fullName = actorProfiles.isSuccess ? profileById.get(id) : undefined;
+    return [id, fullName || (actorProfiles.isPending ? 'Loading actor…' : 'Actor unavailable')];
   }));
 
   function refreshAuditLogs() {
     void refetch();
-    for (const profile of actorProfiles) {
-      void profile.refetch({ cancelRefetch: false });
+    if (actorIds.length > 0) {
+      void actorProfiles.refetch({ cancelRefetch: false });
     }
   }
 
@@ -147,8 +161,8 @@ export function AdminAuditLogPage() {
                 <TableRow>
                   <TableCell colSpan={5} style={{ padding: '36px 0', textAlign: 'center' }}>
                     <EmptyState
-                      title={search.trim() ? 'No matching audit entries' : 'No audit entries found'}
-                      description={search.trim()
+                      title={debouncedSearch.trim() ? 'No matching audit entries' : 'No audit entries found'}
+                      description={debouncedSearch.trim()
                         ? 'Try a different action or entity type.'
                         : 'System activity and moderation events will be recorded here.'}
                     />

@@ -282,7 +282,7 @@ paths:
       summary: List faculty profiles visible to the caller
       parameters:
         - $ref: '#/components/parameters/CountPreference'
-        - $ref: '#/components/parameters/IdFilter'
+        - $ref: '#/components/parameters/FacultyIdFilter'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/DepartmentFilter'
         - name: status
@@ -1669,6 +1669,15 @@ components:
       description: PostgREST filter, for example `eq.<uuid>`.
       schema:
         $ref: '#/components/schemas/UuidEqualityFilter'
+    FacultyIdFilter:
+      name: id
+      in: query
+      required: false
+      description: PostgREST equality or set filter, for example `eq.<uuid>` or `in.(<uuid>,<uuid>)`.
+      schema:
+        oneOf:
+          - $ref: '#/components/schemas/UuidEqualityFilter'
+          - $ref: '#/components/schemas/UuidInFilter'
     RequiredIdFilter:
       name: id
       in: query
@@ -2657,6 +2666,10 @@ components:
       type: string
       pattern: ^eq\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       example: eq.45b54332-e470-4c21-a839-7428c4f6bf42
+    UuidInFilter:
+      type: string
+      pattern: ^in\.\([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(,[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})*\)$
+      example: in.(45b54332-e470-4c21-a839-7428c4f6bf42,e48adc9e-1b79-4b92-9848-aa12b25d63d7)
     OwnProfileUpdate:
       type: object
       additionalProperties: false
