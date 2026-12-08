@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(46);
+select plan(49);
 
 -- Capture exception hints without bypassing the caller's grants or RLS.
 create function pg_temp.faculty_delete_error(profile_id uuid)
@@ -208,6 +208,54 @@ select is(
   (select count(*) from public.notifications where recipient_id = '30000000-0000-4000-8000-000000000005'),
   0::bigint,
   'deleting the faculty profile cascades its notifications'
+);
+
+-- Deleting a pending faculty profile cleans up its pending faculty_account application.
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+
+select lives_ok(
+  $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000006'$$,
+  'admin can delete a pending faculty profile'
+);
+
+select is_empty(
+  $$select id from public.approval_queue_items
+    where type = 'faculty_account'
+      and status = 'pending'
+      and payload->>'email' = 'faculty.three@example.test'$$,
+  'deleting a pending faculty profile removes its pending faculty_account queue item'
+);
+
+-- Approving an orphaned faculty_account application (submitted_by is null) is rejected.
+reset role;
+insert into public.approval_queue_items (id, type, submitted_by, status, payload)
+values (
+  '90000000-0000-4000-8000-000000000099',
+  'faculty_account',
+  null,
+  'pending',
+  jsonb_build_object(
+    'full_name', 'Orphaned Applicant',
+    'email', 'orphaned.applicant@example.test',
+    'department_id', '10000000-0000-4000-8000-000000000001'
+  )
+);
+
+set local role service_role;
+set local request.jwt.claim.sub = '';
+
+select throws_ok(
+  $$select * from public.decide_applications_transaction(
+    '30000000-0000-4000-8000-000000000004',
+    jsonb_build_object(
+      'decision', 'approve',
+      'application_ids', jsonb_build_array('90000000-0000-4000-8000-000000000099')
+    )
+  )$$,
+  '22023',
+  'Cannot approve a faculty account application whose faculty profile no longer exists.',
+  'approving an orphaned faculty_account application with null submitter is rejected'
 );
 
 set local role authenticated;
