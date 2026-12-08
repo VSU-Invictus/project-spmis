@@ -71,7 +71,7 @@ All four conditions were verified before Run #2. The team did not intervene or m
 
 ## Run observations and issue triage
 
-These are observations from one run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
+These are observations from a single run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
 
 | Workflow | Observation and impact | Issue and triage |
 |---|---|---|
