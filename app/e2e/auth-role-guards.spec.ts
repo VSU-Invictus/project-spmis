@@ -40,6 +40,8 @@ interface MockBackendState {
   facultyProfiles: MockFacultyProfile[];
   approvalQueue: MockApprovalItem[];
   protectedApiAttempts: string[];
+  adminApiAttempts: string[];
+  facultyReviewAttempts: string[];
   reviewCreateAttempts: number;
   adminAuditAttempts: number;
   studentSearchAttempts: number;
@@ -106,6 +108,8 @@ function createInitialState(): MockBackendState {
       },
     ],
     protectedApiAttempts: [],
+    adminApiAttempts: [],
+    facultyReviewAttempts: [],
     reviewCreateAttempts: 0,
     adminAuditAttempts: 0,
     studentSearchAttempts: 0,
@@ -279,6 +283,16 @@ async function installAuthRoleGuardRoutes(page: Page, state: MockBackendState): 
     }
     if (pathname === '/rest/v1/audit_log_entries' && method === 'GET') {
       state.adminAuditAttempts += 1;
+    }
+    if (
+      pathname === '/rest/v1/audit_log_entries' ||
+      pathname === '/rest/v1/approval_queue_items' ||
+      pathname === '/functions/v1/approvals'
+    ) {
+      state.adminApiAttempts.push(`${method} ${pathname}`);
+    }
+    if (pathname === '/rest/v1/review_details' || pathname === '/functions/v1/reviews') {
+      state.facultyReviewAttempts.push(`${method} ${pathname}`);
     }
     if (pathname === '/functions/v1/reviews' && method === 'POST') {
       state.reviewCreateAttempts += 1;
@@ -510,6 +524,7 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
     // Step 4: Newly approved faculty user signs in, loads /faculty/students, and is blocked from /admin/dashboard.
     await clearBrowserAuth(page);
     state.adminAuditAttempts = 0;
+    state.adminApiAttempts = [];
 
     await signInViaUi(page, PENDING_EMAIL);
     await expect(page).toHaveURL(/\/faculty\/dashboard$/);
@@ -528,6 +543,7 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
     await page.goto('/admin/dashboard');
     await expect(page).toHaveURL(/\/faculty\/dashboard$/);
     expect(state.adminAuditAttempts).toBe(0);
+    expect(state.adminApiAttempts).toEqual([]);
   });
 
   test('Step 5: authenticated admin navigating directly to /faculty/students/<id>/new-review is blocked from composing a review', async ({ page }) => {
@@ -542,5 +558,6 @@ test.describe('Auth & Role Guards E2E (#229)', () => {
     await expect(page.getByRole('heading', { name: /Write a review/i })).not.toBeVisible();
     await expect(page.getByRole('button', { name: /Publish Review/i })).not.toBeVisible();
     expect(state.reviewCreateAttempts).toBe(0);
+    expect(state.facultyReviewAttempts).toEqual([]);
   });
 });
