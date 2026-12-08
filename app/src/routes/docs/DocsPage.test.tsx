@@ -71,10 +71,12 @@ describe('deployed documentation session guard', () => {
     expect(screen.queryByTitle('SPMIS API documentation')).not.toBeInTheDocument();
   });
 
-  it('loads the relocated bundle only after authentication is resolved', async () => {
+  it('loads the bundled spec into srcDoc only after authentication is resolved', async () => {
     auth.getSession.mockResolvedValue({ data: { session }, error: null });
     renderDocs();
-    expect(await screen.findByTitle('SPMIS API documentation')).toHaveAttribute('src', '/redoc-spec.html');
+    const iframe = await screen.findByTitle('SPMIS API documentation');
+    expect(iframe).not.toHaveAttribute('src');
+    expect(iframe.getAttribute('srcdoc')).toContain('SPMIS');
   });
 
   it('fails closed when the session lookup returns an error', async () => {

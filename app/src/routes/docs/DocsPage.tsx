@@ -20,6 +20,26 @@ export default function DocsPage() {
   const [sessionState, setSessionState] = useState<
     'loading' | 'authenticated' | 'anonymous' | 'unconfigured'
   >(import.meta.env.DEV ? 'authenticated' : 'loading');
+  const [docHtml, setDocHtml] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (sessionState !== 'authenticated') {
+      setDocHtml(null);
+      return;
+    }
+
+    let active = true;
+    void import('./redoc-spec.html?raw')
+      .then((mod) => {
+        if (active) setDocHtml(mod.default);
+      })
+      .catch(() => {
+        if (active) setDocHtml(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionState]);
 
   useEffect(() => {
     if (import.meta.env.DEV || !supabase) {
@@ -53,10 +73,13 @@ export default function DocsPage() {
   if (sessionState === 'anonymous') {
     return <Navigate to="/signin?redirect=%2Fdocs" replace />;
   }
+  if (!docHtml) {
+    return <main className="contract-auth-page" aria-busy="true"><TypographyText>Loading documentation...</TypographyText></main>;
+  }
 
   return (
     <iframe
-      src="/redoc-spec.html"
+      srcDoc={docHtml}
       title="SPMIS API documentation"
       className="contract-docs-frame"
     />
