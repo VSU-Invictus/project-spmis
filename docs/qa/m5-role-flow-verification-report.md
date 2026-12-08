@@ -17,7 +17,7 @@
 |---|---|---|
 | Signup and Google login failed on `project-spmis-two.vercel.app` | Blocking | Fixed via env var correction and redeploy. Signup and role flows pass on the preview URL above. |
 
-No other 401/403/422/500 errors, unhandled exceptions, or mock data leaks were observed on the preview.
+AI Chat passed. No 401/403/422/500 errors, unhandled exceptions, or mock data leaks were observed on the preview.
 
 ### Authorization checks
 - Pending Faculty blocked from Faculty/Admin tools ✅
@@ -42,4 +42,4 @@ No other 401/403/422/500 errors, unhandled exceptions, or mock data leaks were o
 <img width="571" height="280" alt="image" src="https://github.com/user-attachments/assets/c197aaea-825b-4c79-9e60-c34cdb288f09" />
 
 ### Data
-Only synthetic accounts and students were used (`antiromanticbunny@gmail.com`, `Soobin Choi`). No real data was entered.
+Only synthetic accounts and students were used (`faculty.qa@example.edu`, `Soobin Choi`). No real data was entered.
