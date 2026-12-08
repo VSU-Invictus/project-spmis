@@ -80,7 +80,7 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 | Admin approval and faculty login | The driver had to search all the way to the last entry because the newest faculty registration was added to the end of the queue. | None |
 | Student proposal/registration | The driver clicked the search bar before finding the button for adding a student. This had no impact, as it is normal to explore the interface before finding a button. She may have been a little anxious knowing that we were watching her. | None |
 | Faculty reviews | No issues were observed. | None |
-| AI Chat | - | - |
+| AI Chat | The driver navigated the feature easily. An "AI_PROVIDER_ERROR" message appeared after she submitted a prompt and continued to appear after several clicks on "Retry Prompt." This is likely due to traffic, as the AI assistant is running on a free model. | None |
 | Full profile | - | - |
 | Audit Log | - | - |
 
