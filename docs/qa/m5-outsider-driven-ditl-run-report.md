@@ -38,6 +38,14 @@ These are observations from one run, not confirmed defects. GitHub statuses were
 
 **Clean-run confirmation: Not achieved.** The mandatory conditions were met, but Run #1 included a blocked registration attempt, an AI Chat error, and prolonged profile loading.
 
+| Issue #233 DoD item | Run #2 status |
+|---|---|
+| Blocking fixes linked through PRs | [Pending] |
+| Scribe report approved by team lead | [Pending] |
+| Deployed build passes CI | [Pending] |
+| Clean outsider DITL run | [Achieved/Not achieved] |
+| No real student data in staging | [Undocumented] |
+
 ## Mandatory DITL conditions
 
 All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
