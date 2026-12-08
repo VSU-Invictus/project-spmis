@@ -51,7 +51,7 @@ Before Run #2, reproduce and resolve confirmed blockers, deploy the fixes, and d
 # Issue #233 — DITL Run #2 Scribe Report
 
 - **Run date:** 2026-12-08
-- **Status:** [Complete or Incomplete] — [clean-run acceptance not achieved]
+- **Status:** Complete — clean-run acceptance achieved
 - **Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app/
 - **Driver:** -- (outsider)
 - **Scribe:** @dollyraexe (non-intervening)
