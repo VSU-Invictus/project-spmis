@@ -33,7 +33,9 @@ it.each([
   [null, 2, 7],
   ['0-19/73', 2, 7],
   ['5-5/73', 2, 7],
-])('uses a bounded fallback for Content-Range %s', async (range, count, expectedTotal) => {
+  [null, 5, 11],
+  ['0-19/73', 5, 11],
+])('uses a bounded fallback for Content-Range %s (%i rows)', async (range, count, expectedTotal) => {
   const requestedOffsets: string[] = [];
   server.use(http.get('*/rest/v1/audit_log_entries', ({ request }) => {
     const url = new URL(request.url);

@@ -5,19 +5,30 @@ const embeddingModel = () => Deno.env.get('GEMINI_EMBEDDING_MODEL') || 'gemini-e
 const generationModel = () => Deno.env.get('GEMINI_GENERATION_MODEL') || 'gemini-2.5-flash';
 const EMBEDDING_DIMENSIONS = 768;
 
+function parseEnvInt(name: string, fallback: number, min: number, max?: number): number {
+  const raw = Deno.env.get(name)?.trim();
+  if (!raw) return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < min) return fallback;
+  const floored = Math.floor(parsed);
+  return max !== undefined ? Math.min(max, floored) : floored;
+}
+
 function requestTimeoutMs(): number {
-  const parsed = Number(Deno.env.get('GEMINI_REQUEST_TIMEOUT_MS'));
-  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 15000;
+  return parseEnvInt('GEMINI_REQUEST_TIMEOUT_MS', 15000, 1);
 }
 
 function maxRetries(): number {
-  const parsed = Number(Deno.env.get('GEMINI_MAX_RETRIES'));
-  return Number.isFinite(parsed) && parsed >= 0 ? Math.min(3, Math.floor(parsed)) : 2;
+  return parseEnvInt('GEMINI_MAX_RETRIES', 2, 0, 3);
 }
 
 function retryBaseMs(): number {
-  const parsed = Number(Deno.env.get('GEMINI_RETRY_BASE_MS'));
-  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : 300;
+  return parseEnvInt('GEMINI_RETRY_BASE_MS', 300, 0);
+}
+
+function overallTimeoutMs(perRequestMs: number, retries: number): number {
+  const defaultBudget = Math.min(25000, perRequestMs * (retries + 1) + 500);
+  return parseEnvInt('GEMINI_OVERALL_TIMEOUT_MS', defaultBudget, 1);
 }
 
 function isTransientStatus(status: number): boolean {
@@ -28,18 +39,28 @@ function sleep(ms: number): Promise<void> {
   return ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
 }
 
-async function geminiRequest(path: string, body: unknown): Promise<Record<string, unknown>> {
+async function geminiRequest(
+  path: string,
+  body: unknown,
+  deadlineMs?: number,
+): Promise<Record<string, unknown>> {
   const key = apiKey();
   if (!key) throw new FunctionError(500, 'AI_NOT_CONFIGURED', 'The AI provider is not configured.');
 
   const timeoutMs = requestTimeoutMs();
   const retries = maxRetries();
   const baseDelay = retryBaseMs();
+  const effectiveDeadline = deadlineMs ?? (Date.now() + overallTimeoutMs(timeoutMs, retries));
   const url = `https://generativelanguage.googleapis.com/v1beta/${path}`;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
+    const remainingMs = effectiveDeadline - Date.now();
+    if (remainingMs <= 0) {
+      throw new FunctionError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider request timed out.', null, 'Wait a moment and retry your prompt.');
+    }
+    const attemptTimeoutMs = Math.min(timeoutMs, remainingMs);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptTimeoutMs);
     try {
       const response = await fetch(url, {
         method: 'POST',
@@ -59,7 +80,11 @@ async function geminiRequest(path: string, body: unknown): Promise<Record<string
       const providerBody = await response.text();
       console.error(`Gemini API request failed (status=${response.status}, attempt=${attempt + 1}/${retries + 1}):`, providerBody.slice(0, 500));
       if (isTransientStatus(response.status) && attempt < retries) {
-        await sleep(baseDelay * 2 ** attempt);
+        const delayMs = baseDelay * 2 ** attempt;
+        if (Date.now() + delayMs >= effectiveDeadline) {
+          throw new FunctionError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider request timed out.', null, 'Wait a moment and retry your prompt.');
+        }
+        await sleep(delayMs);
         continue;
       }
       throw new FunctionError(502, 'AI_PROVIDER_ERROR', 'The AI provider request failed.');
@@ -70,8 +95,14 @@ async function geminiRequest(path: string, body: unknown): Promise<Record<string
         : (err as { name?: string })?.name === 'AbortError';
       console.error(`Gemini API network/${isTimeout ? 'timeout' : 'fetch'} error (attempt=${attempt + 1}/${retries + 1}):`, err instanceof Error ? err.message : String(err));
       if (attempt < retries) {
-        await sleep(baseDelay * 2 ** attempt);
-        continue;
+        const delayMs = baseDelay * 2 ** attempt;
+        if (Date.now() + delayMs < effectiveDeadline) {
+          await sleep(delayMs);
+          continue;
+        }
+        if (isTimeout) {
+          throw new FunctionError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider request timed out.', null, 'Wait a moment and retry your prompt.');
+        }
       }
       if (isTimeout) {
         throw new FunctionError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider request timed out.', null, 'Wait a moment and retry your prompt.');
@@ -107,19 +138,35 @@ export async function generateAnswer(prompt: string): Promise<string> {
     generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
+  const deadlineMs = Date.now() + overallTimeoutMs(requestTimeoutMs(), maxRetries());
+
   for (let attempt = 0; attempt < 2; attempt++) {
     const result = await geminiRequest(`models/${model}:generateContent`, {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig,
-    });
-    const candidates = result.candidates as Array<{ content?: { parts?: Array<{ text?: unknown }> } }> | undefined;
+    }, deadlineMs);
+    const candidates = result.candidates as Array<{
+      finishReason?: string;
+      content?: { parts?: Array<{ text?: unknown }> };
+    }> | undefined;
     const answer = candidates?.[0]?.content?.parts
       ?.map((part) => part.text)
       .filter((text): text is string => typeof text === 'string')
       .join('');
     if (answer) return answer;
+
+    const promptFeedback = result.promptFeedback as { blockReason?: string } | undefined;
+    const finishReason = candidates?.[0]?.finishReason;
+    if (promptFeedback?.blockReason || finishReason === 'SAFETY') {
+      throw new FunctionError(502, 'AI_PROVIDER_ERROR', 'The AI provider returned an empty response.');
+    }
+
     if (attempt === 0) {
-      await sleep(retryBaseMs());
+      const delayMs = retryBaseMs();
+      if (Date.now() + delayMs >= deadlineMs) {
+        throw new FunctionError(504, 'AI_PROVIDER_TIMEOUT', 'The AI provider request timed out.', null, 'Wait a moment and retry your prompt.');
+      }
+      await sleep(delayMs);
     }
   }
 

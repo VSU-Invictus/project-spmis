@@ -88,13 +88,13 @@ jobs:
         run: npm --prefix app run contract:docs
 
       - name: Verify Redoc bundle is up to date
-        run: git diff --ignore-space-at-eol --exit-code app/public/redoc-spec.html
+        run: git diff --ignore-space-at-eol --exit-code app/server/redoc-spec.html
 
       - name: Upload Redoc static bundle artifact
         uses: actions/upload-artifact@v4
         with:
           name: redoc-contract-docs
-          path: app/public/redoc-spec.html
+          path: app/server/redoc-spec.html
           retention-days: 14
 
   app:

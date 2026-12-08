@@ -150,7 +150,7 @@ The typed client is generated from the contract, not written by hand:
 npm --prefix app run contract:lint       # redocly lint contract/openapi.yaml
 npm --prefix app run contract:gen        # openapi-typescript → contract/generated/schema.d.ts
 npm --prefix app run contract:check      # fails if contract lint fails or generated output is stale
-npm --prefix app run contract:docs       # build the static Redoc bundle (app/public/redoc-spec.html)
+npm --prefix app run contract:docs       # build the static Redoc bundle (app/server/redoc-spec.html)
 ```
 `contract/generated/` is committed so a fresh clone type-checks without network access; `contract:check` in CI keeps it honest. Redoc is also served in-app at `/docs` while the dev server is running.
 
@@ -184,7 +184,7 @@ All frontend and contract scripts live in `app/package.json` (run from repo root
 | `npm --prefix app run contract:lint` | Lint `contract/openapi.yaml` (`redocly lint`) |
 | `npm --prefix app run contract:gen` | Regenerate `contract/generated/schema.d.ts` from `contract/openapi.yaml` |
 | `npm --prefix app run contract:check` | Fail if contract lint fails or `schema.d.ts` is stale |
-| `npm --prefix app run contract:docs` | Build the static Redoc bundle (`app/public/redoc-spec.html`) |
+| `npm --prefix app run contract:docs` | Build the static Redoc bundle (`app/server/redoc-spec.html`) |
 | `npm --prefix app run mock:server` | Start the local Prism mock server on `http://localhost:4010` |
 
 Backend & Edge Function commands (run from repo root):
@@ -215,10 +215,16 @@ app/
   .env.example                   # public client-side environment template (VITE_SUPABASE_*)
   package.json                   # frontend SPA & contract tooling scripts (npm --prefix app run ...)
   vite.config.ts                 # Vite + Vitest configuration
+  api/
+    docs.ts                      # Vercel serverless function enforcing Supabase JWT auth for /api/docs
+  server/
+    redoc-spec.html              # pre-built Redoc bundle served only through authenticated /api/docs
   public/
-    redoc-spec.html              # static Redoc asset embedded by the guarded /docs route
+    spmis-logo.png               # SPMIS browser favicon
   src/
     main.tsx                     # app entry; mounts router and providers
+    routes/docs/
+      DocsPage.tsx               # session-guarded /docs route fetching /api/docs into <iframe srcDoc>
     pages/
       faculty/                   # faculty portal screens (Dashboard, Students, Chat, Proposals, Applications)
       admin/                     # admin portal screens (Dashboard, Applications, Students, Taxonomy, Audit Log)
@@ -742,7 +748,7 @@ Do not promote a branch with failing checks or missing required approvals. If va
 `.github/workflows/ci.yml` runs five jobs on PRs and pushes to `main`, `staging`, `dev`, `feat/**`, `fix/**`, and `qa/**`:
 1. **`edge-functions` (Edge Function Tests):** Offline Deno unit tests (`deno test --cached-only --lock=deno.lock --allow-env --deny-net supabase/functions/**/*.test.ts`).
 2. **`database` (Database Migrations & pgTAP Tests):** Starts local Supabase (CLI `3.4.0`), applies all migrations, and runs `supabase test db` (pgTAP RLS, constraint, and transactional RPC suites).
-3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/public/redoc-spec.html` is up to date, and uploads the Redoc bundle artifact.
+3. **`contract` (Contract Lint, Check & Docs):** Runs `contract:lint`, `contract:check`, `contract:docs`, verifies `app/server/redoc-spec.html` is up to date, and uploads the Redoc bundle artifact.
 4. **`app` (Typecheck, Unit Tests & Build):** Runs `typecheck` (`tsc -b`), `test` (`vitest run`), and `build` (`vite build`) after `contract` passes.
 5. **`e2e` (Playwright E2E Tests):** Installs Chromium and runs `npm --prefix app run test:e2e` after `app` passes, uploading Playwright reports and traces on failure.
 

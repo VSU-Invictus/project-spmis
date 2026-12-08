@@ -2,7 +2,9 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { server } from '../../mocks/server';
 
 type SessionResult = { data: { session: Session | null }; error: Error | null };
 type AuthCallback = (event: AuthChangeEvent, session: Session | null) => void;
@@ -14,26 +16,31 @@ const auth = vi.hoisted(() => ({
 vi.mock('../../lib/supabase', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/supabase')>();
   return {
-  ...actual,
-  supabase: {
-    auth: {
-      getSession: auth.getSession,
-      onAuthStateChange(callback: AuthCallback) {
-        auth.callback = callback;
-        return { data: { subscription: { unsubscribe: auth.unsubscribe } } };
+    ...actual,
+    supabase: {
+      auth: {
+        getSession: auth.getSession,
+        onAuthStateChange(callback: AuthCallback) {
+          auth.callback = callback;
+          return { data: { subscription: { unsubscribe: auth.unsubscribe } } };
+        },
       },
     },
-  },
   };
 });
 import DocsPage from './DocsPage';
 
-// Synthetic session: the component needs only session presence, not credentials.
-const session = { user: { id: 'synthetic-docs-user' } } as Session;
+// Synthetic session with bearer token for the authenticated /api/docs endpoint.
+const session = {
+  access_token: 'synthetic-jwt-token',
+  user: { id: 'synthetic-docs-user' },
+} as Session;
+
 function SignInDestination() {
   const location = useLocation();
   return <p>Sign in destination: {location.pathname}{location.search}</p>;
 }
+
 function renderDocs() {
   return render(
     <MemoryRouter initialEntries={['/docs']}>
@@ -51,7 +58,19 @@ beforeEach(() => {
   auth.unsubscribe.mockReset();
   auth.getSession.mockReset();
   auth.getSession.mockResolvedValue({ data: { session: null }, error: null });
+  server.use(
+    http.get('*/api/docs', ({ request }) => {
+      if (request.headers.get('authorization') !== 'Bearer synthetic-jwt-token') {
+        return HttpResponse.json({ code: 'UNAUTHORIZED' }, { status: 401 });
+      }
+      return new HttpResponse('<!doctype html><html><body><h1>SPMIS API</h1></body></html>', {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      });
+    }),
+  );
 });
+
 afterEach(() => {
   cleanup();
   vi.unstubAllEnvs();
@@ -71,10 +90,22 @@ describe('deployed documentation session guard', () => {
     expect(screen.queryByTitle('SPMIS API documentation')).not.toBeInTheDocument();
   });
 
-  it('loads the relocated bundle only after authentication is resolved', async () => {
+  it('fetches /api/docs with the session bearer token and renders it into srcDoc', async () => {
     auth.getSession.mockResolvedValue({ data: { session }, error: null });
     renderDocs();
-    expect(await screen.findByTitle('SPMIS API documentation')).toHaveAttribute('src', '/redoc-spec.html');
+    const iframe = await screen.findByTitle('SPMIS API documentation');
+    expect(iframe).not.toHaveAttribute('src');
+    expect(iframe.getAttribute('srcdoc')).toContain('SPMIS API');
+  });
+
+  it('redirects to sign-in when /api/docs rejects the session token with 401', async () => {
+    auth.getSession.mockResolvedValue({
+      data: { session: { ...session, access_token: 'expired-token' } as Session },
+      error: null,
+    });
+    renderDocs();
+    expect(await screen.findByText('Sign in destination: /signin?redirect=%2Fdocs')).toBeInTheDocument();
+    expect(screen.queryByTitle('SPMIS API documentation')).not.toBeInTheDocument();
   });
 
   it('fails closed when the session lookup returns an error', async () => {

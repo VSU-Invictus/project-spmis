@@ -366,6 +366,10 @@ const matches = (value: string, filter: string | null): boolean => {
   if (!filter) return true;
   if (filter.startsWith('eq.')) return value === filter.slice(3);
   if (filter.startsWith('neq.')) return value !== filter.slice(4);
+  if (filter.startsWith('in.(') && filter.endsWith(')')) {
+    const allowed = filter.slice(4, -1).split(',').map((item) => item.trim());
+    return allowed.includes(value);
+  }
   if (filter.startsWith('ilike.')) {
     return value.toLowerCase().includes(filter.slice(6).replace(/^\*|\*$/g, '').toLowerCase());
   }
