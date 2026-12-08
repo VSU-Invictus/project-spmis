@@ -19,6 +19,21 @@ All four conditions were verified before Run #1. The team did not intervene or m
 | Data with history | Verified | Existing departments, programs, students, and reviews were present. |
 | No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
 
+## Run observations and issue triage
+
+These are observations from one run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
+
+| Workflow | Observation and impact | Issue and triage |
+|---|---|---|
+| Signup terms | - | - |
+| Faculty registration | - | - |
+| Admin approval and faculty login | - | - |
+| Student proposal/registration | - | - |
+| Faculty reviews | - | - |
+| AI Chat | - | - |
+| Full profile | - | - |
+| Audit Log | - | - |
+
 ## Mandatory DITL conditions
 
 All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
