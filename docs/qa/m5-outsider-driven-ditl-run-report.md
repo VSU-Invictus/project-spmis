@@ -65,7 +65,7 @@ All four conditions were verified before Run #2. The team did not intervene or m
 | Condition | Result | Evidence |
 |---|---|---|
 | Deployed app and real Supabase DB; no localhost or mocks | Verified | The run used the deployed preview and hosted Supabase. |
-| Outsider-driven, without team assistance | [Verified] | -- drove; the team did not touch the keyboard or explain the UI. |
+| Outsider-driven, without team assistance | Verified | Eina Rose A. Sarabia drove the run; the team did not touch the keyboard or explain the UI. |
 | Data with history | Verified | Existing departments, programs, students, and reviews were present. |
 | No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
 
