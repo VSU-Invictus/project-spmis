@@ -82,11 +82,11 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 | Faculty reviews | No issues were observed. | None |
 | AI Chat | The driver navigated the feature easily. An "AI_PROVIDER_ERROR" message appeared after she submitted a prompt and continued to appear after several clicks on "Retry Prompt." This is likely due to traffic, as the AI assistant is running on a free model. | None |
 | Full profile | - | - |
-| Audit Log | - | - |
+| Audit Log | The driver navigated the feature easily. | None |
 
 ## Outcome and next steps
 
-**Clean-run confirmation: Not achieved.** The mandatory conditions were met, but Run #1 included a blocked registration attempt, an AI Chat error, and prolonged profile loading.
+**Clean-run confirmation: Achieved.** The mandatory conditions were met, and no blocking defects were detected during the run.
 
 | Issue #233 DoD item | Run #2 status |
 |---|---|
