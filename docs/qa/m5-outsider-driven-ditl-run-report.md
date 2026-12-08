@@ -15,44 +15,6 @@ All four conditions were verified before Run #1. The team did not intervene or m
 | Condition | Result | Evidence |
 |---|---|---|
 | Deployed app and real Supabase DB; no localhost or mocks | Verified | Run used the deployed preview and hosted Supabase. |
-| Outsider-driven, without team assistance | [Verified] | -- drove; the team did not touch the keyboard or explain the UI. |
-| Data with history | Verified | Existing departments, programs, students, and reviews were present. |
-| No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
-
-## Run observations and issue triage
-
-These are observations from one run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
-
-| Workflow | Observation and impact | Issue and triage |
-|---|---|---|
-| Signup terms | - | - |
-| Faculty registration | - | - |
-| Admin approval and faculty login | - | - |
-| Student proposal/registration | - | - |
-| Faculty reviews | - | - |
-| AI Chat | - | - |
-| Full profile | - | - |
-| Audit Log | - | - |
-
-## Outcome and next steps
-
-**Clean-run confirmation: Not achieved.** The mandatory conditions were met, but Run #1 included a blocked registration attempt, an AI Chat error, and prolonged profile loading.
-
-| Issue #233 DoD item | Run #2 status |
-|---|---|
-| Blocking fixes linked through PRs | [Pending] |
-| Scribe report approved by team lead | [Pending] |
-| Deployed build passes CI | [Pending] |
-| Clean outsider DITL run | [Achieved/Not achieved] |
-| No real student data in staging | [Undocumented] |
-
-## Mandatory DITL conditions
-
-All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
-
-| Condition | Result | Evidence |
-|---|---|---|
-| Deployed app and real Supabase DB; no localhost or mocks | Verified | Run used the deployed preview and hosted Supabase. |
 | Outsider-driven, without team assistance | Verified | Princess Madijanon drove; the team did not touch the keyboard or explain the UI. |
 | Data with history | Verified | Existing departments, programs, students, and reviews were present. |
 | No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
@@ -95,3 +57,41 @@ Before Run #2, reproduce and resolve confirmed blockers, deploy the fixes, and d
 - **Scribe:** @dollyraexe (non-intervening)
 - **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
 - **Environment:** Deployed preview with hosted Supabase; existing historical data. Evidence for the no-real-data DoD check is undocumented.
+
+## Mandatory DITL conditions
+
+All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
+
+| Condition | Result | Evidence |
+|---|---|---|
+| Deployed app and real Supabase DB; no localhost or mocks | Verified | Run used the deployed preview and hosted Supabase. |
+| Outsider-driven, without team assistance | [Verified] | -- drove; the team did not touch the keyboard or explain the UI. |
+| Data with history | Verified | Existing departments, programs, students, and reviews were present. |
+| No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
+
+## Run observations and issue triage
+
+These are observations from one run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
+
+| Workflow | Observation and impact | Issue and triage |
+|---|---|---|
+| Signup terms | - | - |
+| Faculty registration | - | - |
+| Admin approval and faculty login | - | - |
+| Student proposal/registration | - | - |
+| Faculty reviews | - | - |
+| AI Chat | - | - |
+| Full profile | - | - |
+| Audit Log | - | - |
+
+## Outcome and next steps
+
+**Clean-run confirmation: Not achieved.** The mandatory conditions were met, but Run #1 included a blocked registration attempt, an AI Chat error, and prolonged profile loading.
+
+| Issue #233 DoD item | Run #2 status |
+|---|---|
+| Blocking fixes linked through PRs | [Pending] |
+| Scribe report approved by team lead | [Pending] |
+| Deployed build passes CI | [Pending] |
+| Clean outsider DITL run | [Achieved/Not achieved] |
+| No real student data in staging | [Undocumented] |
