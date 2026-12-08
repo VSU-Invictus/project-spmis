@@ -34,6 +34,10 @@ These are observations from one run, not confirmed defects. GitHub statuses were
 | Full profile | - | - |
 | Audit Log | - | - |
 
+## Outcome and next steps
+
+**Clean-run confirmation: Not achieved.** The mandatory conditions were met, but Run #1 included a blocked registration attempt, an AI Chat error, and prolonged profile loading.
+
 ## Mandatory DITL conditions
 
 All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
