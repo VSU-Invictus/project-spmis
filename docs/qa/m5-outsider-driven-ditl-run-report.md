@@ -15,6 +15,17 @@ All four conditions were verified before Run #1. The team did not intervene or m
 | Condition | Result | Evidence |
 |---|---|---|
 | Deployed app and real Supabase DB; no localhost or mocks | Verified | Run used the deployed preview and hosted Supabase. |
+| Outsider-driven, without team assistance | [Verified] | -- drove; the team did not touch the keyboard or explain the UI. |
+| Data with history | Verified | Existing departments, programs, students, and reviews were present. |
+| No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
+
+## Mandatory DITL conditions
+
+All four conditions were verified before Run #1. The team did not intervene or make fixes during the run.
+
+| Condition | Result | Evidence |
+|---|---|---|
+| Deployed app and real Supabase DB; no localhost or mocks | Verified | Run used the deployed preview and hosted Supabase. |
 | Outsider-driven, without team assistance | Verified | Princess Madijanon drove; the team did not touch the keyboard or explain the UI. |
 | Data with history | Verified | Existing departments, programs, students, and reviews were present. |
 | No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
