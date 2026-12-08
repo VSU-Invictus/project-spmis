@@ -2,17 +2,24 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(26);
+select plan(28);
 
 -- Synthetic database fixtures only. Real registration and invitation use Supabase Auth APIs.
 insert into auth.users (id, aud, role, email, email_confirmed_at) values
   ('31300000-abcd-4000-8000-000000000001', 'authenticated', 'authenticated', 'onboarding-213@example.test', now()),
   ('31300000-abcd-4000-8000-000000000002', 'authenticated', 'authenticated', 'invalid-department-213@example.test', now()),
   ('31300000-abcd-4000-8000-000000000003', 'authenticated', 'authenticated', 'email-only-213@example.test', now()),
-  ('31300000-abcd-4000-8000-000000000004', 'authenticated', 'authenticated', 'unconfirmed-295@example.test', null);
+  ('31300000-abcd-4000-8000-000000000004', 'authenticated', 'authenticated', 'unconfirmed-295@example.test', null),
+  ('31300000-abcd-4000-8000-000000000005', 'authenticated', 'authenticated', 'auto-confirmed-unverified@example.test', now());
 insert into auth.identities (provider_id, user_id, identity_data, provider)
-select id::text, id, jsonb_build_object('sub', id::text, 'email', email), 'google'
+select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true), 'google'
 from auth.users where id in ('31300000-abcd-4000-8000-000000000001', '31300000-abcd-4000-8000-000000000002');
+insert into auth.identities (provider_id, user_id, identity_data, provider)
+select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', true), 'email'
+from auth.users where id = '31300000-abcd-4000-8000-000000000003';
+insert into auth.identities (provider_id, user_id, identity_data, provider)
+select id::text, id, jsonb_build_object('sub', id::text, 'email', email, 'email_verified', false), 'email'
+from auth.users where id = '31300000-abcd-4000-8000-000000000005';
 
 set local role anon;
 
@@ -39,6 +46,8 @@ select is((select count(*) from public.get_faculty_onboarding_departments('31300
   2::bigint, 'verified email/password account can load approved choices before creating a profile');
 select throws_ok($$select * from public.get_faculty_onboarding_departments('31300000-abcd-4000-8000-000000000004')$$,
   '42501', 'A verified account is required for faculty onboarding.', 'unconfirmed identity cannot load onboarding choices');
+select throws_ok($$select * from public.get_faculty_onboarding_departments('31300000-abcd-4000-8000-000000000005')$$,
+  '42501', 'A verified account is required for faculty onboarding.', 'email identity with email_verified=false cannot load onboarding choices');
 
 select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000002', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-999999999999')$$, '23514', 'The faculty department must be approved.', 'invalid department rejects registration');
 
@@ -47,6 +56,7 @@ select is((select count(*) from public.faculty_profiles where id = '31300000-abc
 select is((select count(*) from public.approval_queue_items where submitted_by = '31300000-abcd-4000-8000-000000000002'), 0::bigint, 'invalid registration leaves no application');
 
 select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000004', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'unconfirmed identity cannot self-register');
+select throws_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000005', ' Synthetic Onboarding Faculty ', '10000000-0000-4000-8000-000000000001')$$, '42501', 'A verified account is required for faculty onboarding.', 'email identity with email_verified=false cannot self-register');
 
 select lives_ok($$select public.complete_faculty_onboarding('31300000-abcd-4000-8000-000000000003', ' Synthetic Email Faculty ', '10000000-0000-4000-8000-000000000001')$$, 'verified email/password account completes pending onboarding');
 
