@@ -3,7 +3,7 @@
 - **Run date:** 2026-12-03
 - **Status:** Incomplete — clean-run acceptance not achieved
 - **Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app
-- **Driver:** Princess Madijanon (outsider)
+- **Driver:** Princess Joy Marie A. Madijanon (outsider)
 - **Scribe:** @dollyraexe (non-intervening)
 - **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
 - **Environment:** Deployed preview with hosted Supabase; existing historical data. Evidence for the no-real-data DoD check is undocumented.
