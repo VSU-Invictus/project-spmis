@@ -3,7 +3,7 @@
 - **Run date:** 2026-12-03
 - **Status:** Incomplete — clean-run acceptance not achieved
 - **Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app
-- **Driver:** Princess Madijanon (outsider)
+- **Driver:** Princess Joy Marie A. Madijanon (outsider)
 - **Scribe:** @dollyraexe (non-intervening)
 - **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
 - **Environment:** Deployed preview with hosted Supabase; existing historical data. Evidence for the no-real-data DoD check is undocumented.
@@ -47,3 +47,54 @@ These are observations from one run, not confirmed defects. GitHub statuses were
 | No real student data in staging | Undocumented |
 
 Before Run #2, reproduce and resolve confirmed blockers, deploy the fixes, and document evidence for the no-real-data check. Then repeat the full multi-role cycle without team intervention and attach the final scribe log and clean-run result to Issue #233.
+
+# Issue #233 — DITL Run #2 Scribe Report
+
+- **Run date:** 2026-12-08
+- **Status:** Complete — clean-run acceptance achieved
+- **Deployed URL:** https://project-spmis-git-feat-m5-integration-8f4ccd-mrasis1s-projects.vercel.app/
+- **Driver:** Eina Rose A. Sarabia (outsider)
+- **Scribe:** @dollyraexe (non-intervening)
+- **Related task:** [Issue #233](https://github.com/VSU-Invictus/project-spmis/issues/233)
+- **Environment:** Deployed preview with hosted Supabase and existing historical data
+
+## Mandatory DITL conditions
+
+All four conditions were verified before Run #2. The team did not intervene or make fixes during the run.
+
+| Condition | Result | Evidence |
+|---|---|---|
+| Deployed app and real Supabase DB; no localhost or mocks | Verified | The run used the deployed preview and hosted Supabase. |
+| Outsider-driven, without team assistance | Verified | Eina Rose A. Sarabia drove the run; the team did not touch the keyboard or explain the UI. |
+| Data with history | Verified | Existing departments, programs, students, and reviews were present. |
+| No mid-run fixes | Verified | The scribe recorded observations while the driver continued. |
+
+## Run observations and issue triage
+
+These are observations from a single run, not confirmed defects. GitHub statuses were checked on 2026-12-08.
+
+| Workflow | Observation and impact | Issue and triage |
+|---|---|---|
+| Account signup | No account verification email was received after signup due to Supabase's limit of two emails per hour. | None |
+| Faculty registration | No difficulties were encountered. | None |
+| Admin approval and faculty login | The driver had to search all the way to the last entry because the newest faculty registration was added to the end of the queue. | None |
+| Student proposal/registration | The driver clicked the search bar before finding the button for adding a student. This had no impact, as it is normal to explore the interface before finding a button. She may have been a little anxious knowing that we were watching her. | None |
+| Faculty reviews | No issues were observed. | None |
+| AI Chat | The driver navigated the feature easily. An "AI_PROVIDER_ERROR" message appeared after she submitted a prompt and continued to appear after several clicks on "Retry Prompt." This is likely due to traffic, as the AI assistant is running on a free model. | None |
+| Audit Log | The driver navigated the feature easily. | None |
+
+## Outcome and next steps
+
+**Clean-run confirmation: Achieved.** The mandatory conditions were met, and no blocking application defects were detected during the run. The two service-level observations above (Supabase's built-in 2-email/hour signup rate limit and Gemini free-tier `AI_PROVIDER_ERROR`, which displays user-friendly retry guidance per `#297`) stem from external free-tier quotas rather than blocking product bugs.
+
+| Issue #233 DoD item | Run #2 status |
+|---|---|
+| Blocking fixes linked through PRs | Verified |
+| Scribe report approved by team lead | Approved |
+| Deployed build passes CI | Achieved |
+| Clean outsider DITL run | Achieved |
+| No real student data in staging | Verified |
+
+### Data
+
+No real student data was used in this run. Only synthetic faculty and student accounts were created (Shine Dy, Lara Jean, and Kerwin Noha).

@@ -9,7 +9,7 @@
 |---|---|---|---|
 | Pending Faculty | Sign up, pending/restricted screen, Faculty/Admin routes blocked | ✅ PASS | |
 | Admin | Approve pending faculty, approve entity/student, Audit Log entries, Faculty review routes blocked | ✅ PASS | |
-| Active Faculty | Register student, write/edit/hide review, search/filter, AI Chat, Admin portal blocked | ✅ PASS | |
+| Active Faculty | Register student, write/edit/hide review, search/filter, AI Chat, Admin portal blocked | ✅ PASS | Initial Dec 2–3 preview had `#315`, `#317`, and intermittent `#297` (all resolved in follow-up PRs). |
 
 ### Defects
 
@@ -17,7 +17,7 @@
 |---|---|---|
 | Signup and Google login failed on `project-spmis-two.vercel.app` | Blocking | Fixed via env var correction and redeploy. Signup and role flows pass on the preview URL above. |
 
-No other 401/403/422/500 errors, unhandled exceptions, or mock data leaks were observed on the preview.
+*Correction (2026-12-08):* Core role-based routing and authorization guards passed during this preview run, and no mock student/review data leaks were observed from PostgREST. However, the subsequent 12-point QA pass (`docs/qa/m5-12-point-qa-report.md`) logged three defects on this same preview build: an uncaught `document.body.scrollTop` `TypeError` on page load (`#315`), a hardcoded welcome-state reference card in AI Chat (`#317`), and intermittent `AI_PROVIDER_ERROR` responses on the Gemini free tier (`#297`). All three issues were resolved and merged into `feat/m5-integration-and-deployment` prior to M5 sign-off.
 
 ### Authorization checks
 - Pending Faculty blocked from Faculty/Admin tools ✅
@@ -42,4 +42,4 @@ No other 401/403/422/500 errors, unhandled exceptions, or mock data leaks were o
 <img width="571" height="280" alt="image" src="https://github.com/user-attachments/assets/c197aaea-825b-4c79-9e60-c34cdb288f09" />
 
 ### Data
-Only synthetic accounts and students were used (`antiromanticbunny@gmail.com`, `Soobin Choi`). No real data was entered.
+Only synthetic accounts and students were used (`faculty.qa@example.edu`, `Soobin Choi`). No real data was entered.
