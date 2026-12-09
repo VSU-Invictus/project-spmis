@@ -63,7 +63,22 @@ describe('formatDuplicateStudentIdError', () => {
     const formatted = formatDuplicateStudentIdError(raw, 'Unable to submit.');
     expect(formatted).toBeInstanceOf(ApiRequestError);
     expect(formatted.message).toBe('A pending registration application for this Student ID already exists.');
-    expect((formatted as ApiRequestError).hint).toContain('Wait for the existing application');
+    expect((formatted as ApiRequestError).hint).toContain('existing application');
+  });
+
+  it('formats roster conflict with pending registration trigger errors distinctly', () => {
+    const raw = new ApiRequestError({
+      code: '23505',
+      message: 'A pending registration application for this Student ID already exists.',
+      details: null,
+      hint: null,
+      status: 409,
+    });
+
+    const formatted = formatDuplicateStudentIdError(raw, 'Unable to save student.');
+    expect(formatted).toBeInstanceOf(ApiRequestError);
+    expect(formatted.message).toBe('A pending registration application for this Student ID already exists.');
+    expect((formatted as ApiRequestError).hint).toContain('existing application');
   });
 
   it('passes non-23505 errors through unchanged', () => {

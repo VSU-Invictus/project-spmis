@@ -47,12 +47,15 @@ export function formatDuplicateStudentIdError(error: unknown, fallbackMessage: s
   }
 
   const raw = `${error.message} ${error.details ?? ''}`.toLowerCase();
-  if (raw.includes('approval_queue_items_pending_student_id_uidx')) {
+  if (
+    raw.includes('approval_queue_items_pending_student_id_uidx')
+    || raw.includes('pending registration application')
+  ) {
     return new ApiRequestError({
       code: error.code,
       message: 'A pending registration application for this Student ID already exists.',
       details: null,
-      hint: 'Wait for the existing application to be reviewed or enter a different Student ID.',
+      hint: 'Wait for or decide the existing application in the queue, or enter a different Student ID.',
       status: error.status,
     });
   }
