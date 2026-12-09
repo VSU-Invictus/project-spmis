@@ -9,6 +9,7 @@ export {
 } from './client';
 export {
   ApiRequestError,
+  formatDuplicateStudentIdError,
   formatReferencedEntityDeleteError,
   normalizeApiError,
   throwApiError,

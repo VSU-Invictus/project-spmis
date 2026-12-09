@@ -13,7 +13,7 @@ import {
   useApprovedProgramOptions, type StudentProfile, type Program,
 } from '../../hooks';
 import { studentSchema } from '../../lib/validation/student';
-import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
+import { ApiRequestError, formatDuplicateStudentIdError, formatReferencedEntityDeleteError } from '../../lib/api';
 import { confirmsMutation } from '../../lib/api/confirmMutation';
 import './AdminStudentsPage.css';
 import './AdminRemoveButton.css';
@@ -77,7 +77,7 @@ function StudentForm({ student, programs, onClose, onSaved }: {
       onSaved(`Student ${student ? 'Updated' : 'Created'} Successfully`);
       onClose();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to save student.'));
+      setRequestError(formatDuplicateStudentIdError(error, 'Unable to save student.'));
     } finally { submitting.current = false; }
   });
   const errors = form.formState.errors;

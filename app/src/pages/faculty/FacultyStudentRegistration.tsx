@@ -7,7 +7,7 @@ import { Button, FacultyProposalDialog, Input, Select, Toast } from '../../compo
 import { useSession } from '../../context/SessionContext';
 import { useApprovedProgramOptions, useSubmitApplication } from '../../hooks';
 import { studentSchema } from '../../lib/validation/student';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatDuplicateStudentIdError } from '../../lib/api';
 import './FacultyStudentRegistration.css';
 
 function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSubmitted: () => void }) {
@@ -40,7 +40,7 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
       form.reset();
       onSubmitted();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to submit the registration application.'));
+      setRequestError(formatDuplicateStudentIdError(error, 'Unable to submit the registration application.'));
     } finally { submitting.current = false; }
   });
   const errors = form.formState.errors;
