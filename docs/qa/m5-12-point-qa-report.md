@@ -3,7 +3,7 @@
 **Deployed Staging URL:** `https://project-spmis-two.vercel.app/`  
 **Audit Dates:** December 2–3, 2026  
 **Auditors:** `@gerymeee` (Admin Portal, Faculty Portal), `@eNJay143` (Auth & Public Screens, cross-role edits)  
-**Overall Status:** Partially Passed — Actionable findings catalogued below for team follow-up before final release sign-off.
+**Overall Status:** Done — All actionable findings resolved and merged into `feat/m5-integration-and-deployment` (Dec 2–3 baseline audit matrix preserved below with linked issue statuses).
 
 ---
 
@@ -12,17 +12,17 @@
 | # | QA Checklist Criterion | Auth & Public (`@eNJay143`) | Admin Portal (`@gerymeee`) | Faculty Portal (`@gerymeee`) | Issue status |
 |---|---|---|---|---|---|
 | 1 | Direct Load & Hard Refresh (Deep-Link Routing) | PASS | PASS | PASS | — |
-| 2 | Role & Authorization Guard | **FAIL** (`/docs` bypass) | PARTIAL (FK delete) | PARTIAL (pending faculty) | Done — [#314](https://github.com/VSU-Invictus/project-spmis/issues/314), [#319](https://github.com/VSU-Invictus/project-spmis/issues/319) |
+| 2 | Role & Authorization Guard | **FAIL** (`/docs` bypass) | PARTIAL (FK delete) | PARTIAL (pending faculty) | Done — [#314](https://github.com/VSU-Invictus/project-spmis/issues/314), [#316](https://github.com/VSU-Invictus/project-spmis/issues/316), [#319](https://github.com/VSU-Invictus/project-spmis/issues/319), [#333](https://github.com/VSU-Invictus/project-spmis/issues/333) |
 | 3 | Real Live Data (No Mock Leaks) | PASS | PASS | **FAIL** (Chat fixed card) | Done — [#313](https://github.com/VSU-Invictus/project-spmis/issues/313), [#317](https://github.com/VSU-Invictus/project-spmis/issues/317) |
 | 4 | Loading States | PASS | PASS *(minor flicker)* | PARTIAL | Done — [#311](https://github.com/VSU-Invictus/project-spmis/issues/311), [#321](https://github.com/VSU-Invictus/project-spmis/issues/321) |
 | 5 | Empty States | PASS *(Auth scope)* | PASS | PARTIAL | Done — [#320](https://github.com/VSU-Invictus/project-spmis/issues/320) |
-| 6 | Error States & Inline Validation | PARTIAL (email signup 403) | PASS *(Admin scope)* | **FAIL** (`AI_PROVIDER_ERROR`) | — |
+| 6 | Error States & Inline Validation | PARTIAL (email signup 403) | PASS *(Admin scope)* | **FAIL** (`AI_PROVIDER_ERROR`) | Done — [#295](https://github.com/VSU-Invictus/project-spmis/issues/295), [#297](https://github.com/VSU-Invictus/project-spmis/issues/297) |
 | 7 | Core CRUD & End-to-End Persistence | PARTIAL (hash strip / recovery) | PARTIAL (FK delete) | PARTIAL (review lifecycle) | Done — [#316](https://github.com/VSU-Invictus/project-spmis/issues/316) |
 | 8 | Responsive Layout & Overflow | PASS | PASS | **FAIL** (`Clear filters` overlap) | Done — [#318](https://github.com/VSU-Invictus/project-spmis/issues/318) |
 | 9 | Theme & Design System Consistency | PARTIAL (title / toggle consult) | PASS | PARTIAL | Done — [#315](https://github.com/VSU-Invictus/project-spmis/issues/315) |
 | 10 | Keyboard Navigation & Accessibility | PASS | PASS | PASS | — |
-| 11 | Browser Console & Network Cleanliness | **FAIL** (`scrollTop`, 403 retries) | **FAIL** (`scrollTop`, CSP) | **FAIL** (`scrollTop`, CSP) | Done — [#312](https://github.com/VSU-Invictus/project-spmis/issues/312) |
-| 12 | Privacy & Security Hygiene | PASS *(checks performed)* | PASS *(checks performed)* | PARTIAL | — |
+| 11 | Browser Console & Network Cleanliness | **FAIL** (`scrollTop`, 403 retries) | **FAIL** (`scrollTop`, CSP) | **FAIL** (`scrollTop`, CSP) | Done — [#295](https://github.com/VSU-Invictus/project-spmis/issues/295), [#312](https://github.com/VSU-Invictus/project-spmis/issues/312), [#315](https://github.com/VSU-Invictus/project-spmis/issues/315) |
+| 12 | Privacy & Security Hygiene | PASS *(checks performed)* | PASS *(checks performed)* | PARTIAL | Done — [#314](https://github.com/VSU-Invictus/project-spmis/issues/314), [#333](https://github.com/VSU-Invictus/project-spmis/issues/333) |
 
 ---
 

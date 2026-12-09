@@ -85,12 +85,12 @@ These are observations from a single run, not confirmed defects. GitHub statuses
 
 ## Outcome and next steps
 
-**Clean-run confirmation: Achieved.** The mandatory conditions were met, and no blocking defects were detected during the run.
+**Clean-run confirmation: Achieved.** The mandatory conditions were met, and no blocking application defects were detected during the run. The two service-level observations above (Supabase's built-in 2-email/hour signup rate limit and Gemini free-tier `AI_PROVIDER_ERROR`, which displays user-friendly retry guidance per `#297`) stem from external free-tier quotas rather than blocking product bugs.
 
 | Issue #233 DoD item | Run #2 status |
 |---|---|
 | Blocking fixes linked through PRs | Verified |
-| Scribe report approved by team lead | Pending |
+| Scribe report approved by team lead | Approved |
 | Deployed build passes CI | Achieved |
 | Clean outsider DITL run | Achieved |
 | No real student data in staging | Verified |
