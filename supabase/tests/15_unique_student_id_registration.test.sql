@@ -1,0 +1,70 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select plan(6);
+
+-- 1. Admin direct create rejects case/whitespace variants of an existing student_id_number
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+select throws_ok(
+  $$insert into public.student_profiles (student_id_number, first_name, last_name, program_id)
+    values (' test-001 ', 'Duplicate', 'Case', '20000000-0000-4000-8000-000000000001')$$,
+  '23505',
+  null,
+  'admin cannot create a student with a case/whitespace-duplicate student_id_number'
+);
+
+-- 2. Admin direct update cannot change a student_id_number to match another student (case-insensitive)
+select throws_ok(
+  $$update public.student_profiles
+    set student_id_number = 'test-001'
+    where id = '40000000-0000-4000-8000-000000000002'$$,
+  '23505',
+  null,
+  'admin cannot update a student_id_number to duplicate another student'
+);
+
+-- 3. Active faculty cannot submit a student_registration for an already-existing student_id_number
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000001';
+select throws_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id_number":" test-001 ","first_name":"Dup","last_name":"Student","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  '23505',
+  'A student with this Student ID already exists.',
+  'faculty registration rejects student_id_number that already exists in student_profiles'
+);
+
+-- 4. Active faculty cannot submit a second pending student_registration with the same student_id_number
+select throws_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id_number":"test-003","first_name":"Dup","last_name":"Pending","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  '23505',
+  null,
+  'faculty registration rejects duplicate pending student_id_number'
+);
+
+-- 5. Active faculty can submit a unique new student_registration
+select lives_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id_number":"TEST-UNIQUE-999","first_name":"Fresh","last_name":"Applicant","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  'faculty can submit a unique student_registration'
+);
+
+-- 6. Rejecting a pending application frees its student_id_number for re-submission
+reset role;
+update public.approval_queue_items
+  set status = 'rejected', decided_at = now(), decision_reason = 'Needs correction'
+  where type = 'student_registration'
+    and status = 'pending'
+    and lower(btrim(payload->>'student_id_number')) = 'test-unique-999';
+
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id_number":"TEST-UNIQUE-999","first_name":"Fresh","last_name":"Applicant","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  'rejected student_registration frees student_id_number for re-submission'
+);
+
+select * from finish();
+rollback;
