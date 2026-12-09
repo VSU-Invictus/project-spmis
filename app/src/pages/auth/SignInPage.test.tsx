@@ -3,8 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { AuthChangeEvent, Session } from '@supabase/supabase-js';
+import { ThemeProvider } from '../../context/ThemeContext';
 
 type AuthCallback = (event: AuthChangeEvent, session: Session | null) => void;
 
@@ -39,9 +40,11 @@ vi.mock('../../lib/supabase', async (importOriginal) => {
 });
 
 import SignInPage from './SignInPage';
+import SignUpPage from './SignUpPage';
 import {
   authStorage,
   clearPasswordRecoveryPending,
+  markPasswordRecoveryPending,
   setAuthPersistence,
 } from '../../lib/supabase';
 
@@ -79,16 +82,51 @@ afterEach(() => {
   cleanup();
 });
 
+function LocationDisplay() {
+  const location = useLocation();
+  return <div data-testid="current-location">{`${location.pathname}${location.search}`}</div>;
+}
+
 function renderSignIn(initialEntry = '/signin') {
   return render(
-    <MemoryRouter initialEntries={[initialEntry]}>
-      <Routes>
-        <Route path="/signin" element={<SignInPage />} />
-        <Route path="/pending-verification" element={<div data-testid="redirected-pending">Pending</div>} />
-      </Routes>
-    </MemoryRouter>,
+    <ThemeProvider>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LocationDisplay />
+        <Routes>
+          <Route path="/signin" element={<SignInPage />} />
+          <Route path="/signup" element={<SignUpPage />} />
+          <Route path="/pending-verification" element={<div data-testid="redirected-pending">Pending</div>} />
+        </Routes>
+      </MemoryRouter>
+    </ThemeProvider>,
   );
 }
+
+it('switches theme with the keyboard and keeps it across auth navigation and a fresh mount', async () => {
+  const user = userEvent.setup();
+  const view = renderSignIn();
+  const darkToggle = screen.getByRole('button', { name: 'Dark Mode, switch to Light Mode' });
+
+  await user.tab();
+  expect(darkToggle).toHaveFocus();
+  await user.keyboard('[Space]');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  expect(localStorage.getItem('spmis-theme')).toBe('light');
+
+  await user.click(screen.getByRole('link', { name: /New here\? Sign Up/ }));
+  expect(await screen.findByRole('heading', { name: 'Create Account' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Light Mode, switch to Dark Mode' })).toBeVisible();
+  view.unmount();
+
+  renderSignIn('/signup');
+  const lightToggle = screen.getByRole('button', { name: 'Light Mode, switch to Dark Mode' });
+  expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+  await user.tab();
+  expect(lightToggle).toHaveFocus();
+  await user.keyboard('[Enter]');
+  expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+  expect(localStorage.getItem('spmis-theme')).toBe('dark');
+});
 
 describe('SignInPage password recovery and session-only persistence (#248)', () => {
   it('routes authStorage to sessionStorage when "Keep me signed in on this device" is unchecked', async () => {
@@ -302,5 +340,54 @@ describe('SignInPage password recovery and session-only persistence (#248)', () 
     expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
     expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBeNull();
+  });
+
+  it('hides the "New here? Sign Up" footer link while in password recovery mode (#319)', async () => {
+    const user = userEvent.setup();
+    const recoverySession = { access_token: 'recovery-tok' } as unknown as Session;
+
+    renderSignIn('/signin');
+    expect(screen.getByRole('link', { name: /New here\? Sign Up/i })).toBeInTheDocument();
+
+    await act(async () => {
+      mockAuth.callback?.('PASSWORD_RECOVERY', recoverySession);
+    });
+
+    expect(screen.getByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /New here\? Sign Up/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Back to Sign In' }));
+    expect(await screen.findByRole('heading', { name: 'Sign In' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /New here\? Sign Up/i })).toBeInTheDocument();
+  });
+
+  it('redirects SignUpPage back to /signin?mode=reset when a password recovery session is active (#319)', async () => {
+    const recoveryJwt = makeJwt({ sub: 'u1', amr: [{ method: 'recovery' }] });
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: recoveryJwt } as unknown as Session },
+    });
+    markPasswordRecoveryPending();
+
+    renderSignIn('/signup');
+
+    expect(await screen.findByRole('heading', { name: 'Set New Password' })).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/signin?mode=reset');
+    expect(screen.queryByTestId('redirected-pending')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /New here\? Sign Up/i })).not.toBeInTheDocument();
+    expect(window.sessionStorage.getItem('spmis-password-recovery-pending')).toBe('1');
+  });
+
+  it('redirects SignUpPage to /pending-verification for a normal authenticated session (#319)', async () => {
+    const normalJwt = makeJwt({ sub: 'u1', amr: [{ method: 'password' }] });
+    mockAuth.getSession.mockResolvedValue({
+      data: { session: { access_token: normalJwt } as unknown as Session },
+    });
+    clearPasswordRecoveryPending();
+
+    renderSignIn('/signup');
+
+    expect(await screen.findByTestId('redirected-pending')).toBeInTheDocument();
+    expect(screen.getByTestId('current-location')).toHaveTextContent('/pending-verification');
+    expect(screen.queryByRole('heading', { name: 'Set New Password' })).not.toBeInTheDocument();
   });
 });

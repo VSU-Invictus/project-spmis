@@ -74,7 +74,7 @@ export function AppShell({
       return;
     }
     if (role === 'admin') {
-      navigate(`/admin/${key}`);
+      navigate(key === 'audit-log' ? '/admin/audit-logs' : `/admin/${key}`);
     } else {
       navigate(`/faculty/${key}`);
     }

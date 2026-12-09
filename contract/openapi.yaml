@@ -282,9 +282,16 @@ paths:
       summary: List faculty profiles visible to the caller
       parameters:
         - $ref: '#/components/parameters/CountPreference'
-        - $ref: '#/components/parameters/IdFilter'
+        - $ref: '#/components/parameters/FacultyIdFilter'
         - $ref: '#/components/parameters/Search'
         - $ref: '#/components/parameters/DepartmentFilter'
+        - name: status
+          in: query
+          description: Exclude pending applicant profiles from the admin faculty roster.
+          schema:
+            type: string
+            enum:
+              - neq.pending
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Offset'
         - name: order
@@ -1662,6 +1669,15 @@ components:
       description: PostgREST filter, for example `eq.<uuid>`.
       schema:
         $ref: '#/components/schemas/UuidEqualityFilter'
+    FacultyIdFilter:
+      name: id
+      in: query
+      required: false
+      description: PostgREST equality or set filter, for example `eq.<uuid>` or `in.(<uuid>,<uuid>)`.
+      schema:
+        oneOf:
+          - $ref: '#/components/schemas/UuidEqualityFilter'
+          - $ref: '#/components/schemas/UuidInFilter'
     RequiredIdFilter:
       name: id
       in: query
@@ -2650,6 +2666,10 @@ components:
       type: string
       pattern: ^eq\.[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
       example: eq.45b54332-e470-4c21-a839-7428c4f6bf42
+    UuidInFilter:
+      type: string
+      pattern: ^in\.\([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(,[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})*\)$
+      example: in.(45b54332-e470-4c21-a839-7428c4f6bf42,e48adc9e-1b79-4b92-9848-aa12b25d63d7)
     OwnProfileUpdate:
       type: object
       additionalProperties: false
@@ -2676,6 +2696,8 @@ components:
               uniqueItems: true
               items:
                 $ref: '#/components/schemas/NormalizedTag'
+            has_active_reviews:
+              type: boolean
       example:
         id: 45b54332-e470-4c21-a839-7428c4f6bf42
         student_id_number: 27-1-12345
@@ -2689,12 +2711,13 @@ components:
         program_name: Bachelor of Science in Computer Science
         visible_review_tags:
           - research
+        has_active_reviews: true
     NormalizedTag:
       type: string
       minLength: 1
       maxLength: 50
-      pattern: ^[^\s]+$
-      description: Lowercased whitespace-tokenized tag. Backend normalizes before deduplicating.
+      pattern: '^[^\s]+(?: [^\s]+)*$'
+      description: Lowercased comma-separated tag (trimmed, internal whitespace collapsed). Backend normalizes before deduplicating.
     ReviewTag:
       type: object
       additionalProperties: false

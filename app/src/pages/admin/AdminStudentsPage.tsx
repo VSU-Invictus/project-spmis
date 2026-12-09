@@ -13,7 +13,7 @@ import {
   useApprovedProgramOptions, type StudentProfile, type Program,
 } from '../../hooks';
 import { studentSchema } from '../../lib/validation/student';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import { confirmsMutation } from '../../lib/api/confirmMutation';
 import './AdminStudentsPage.css';
 import './AdminRemoveButton.css';
@@ -153,7 +153,7 @@ function StudentRemoveDialog({ id, onClose, onSaved }: { id: string; onClose: ()
       onSaved('Student Removed Successfully');
       onClose();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to remove student.'));
+      setRequestError(formatReferencedEntityDeleteError(error, 'Student'));
     } finally { submitting.current = false; }
   };
   return <RemoveConfirmationModal open onClose={close} entityLabel="Student"
@@ -214,7 +214,7 @@ function StudentManagement({ profileId }: { profileId: string }) {
       {programs.isError && <RequestError error={programs.error} retry={() => void programs.refetch()} />}
       {students.isError ? <RequestError error={students.error} retry={() => { if (page > 1) setPage(1); else void students.refetch(); }} /> :
         <DataTable layoutMode="flex" ariaLabel="Student roster" data={students.data?.students ?? []} getRowId={row => row.id}
-          isLoading={students.isPending || students.isFetching} emptyTitle={search || programId ? 'No matching students' : 'No students yet'}
+          isLoading={students.isPending && students.data === undefined} emptyTitle={search || programId ? 'No matching students' : 'No students yet'}
           emptyDescription={search || programId ? 'Try adjusting your search or filters.' : 'Student records will appear here when they are added.'}
           pagination={{ page, pageSize, totalEntries: students.data?.total ?? 0, onPageChange: setPage,
             onPageSizeChange: size => { setPageSize(size); setPage(1); } }}

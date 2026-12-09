@@ -98,6 +98,25 @@ describe('FacultyChatPage (#156)', () => {
     });
     expect(screen.getByText(/Hello! I am your AI Chat Assistant/i)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Ask about student skills/i)).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: 'Referenced student' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View Full Profile' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse Student' })).toHaveAttribute('href', '/faculty/students');
+  });
+
+  it('renders zero student reference cards or student profile deep links on initial welcome load', async () => {
+    renderFacultyChat('faculty', 'active');
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /AI Chat Assistant/i })).toBeInTheDocument();
+    });
+
+    expect(screen.queryByRole('complementary', { name: /referenced student/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /view full profile/i })).not.toBeInTheDocument();
+
+    const studentDetailLinks = screen
+      .getAllByRole('link')
+      .filter((link) => /^\/faculty\/students\/.+/.test(link.getAttribute('href') ?? ''));
+    expect(studentDetailLinks).toHaveLength(0);
   });
 
   it('blocks pending faculty and displays access restriction alert', async () => {
@@ -131,14 +150,16 @@ describe('FacultyChatPage (#156)', () => {
     const input = screen.getByPlaceholderText(/Ask about student skills/i);
     const sendButton = screen.getByRole('button', { name: /Send Message/i });
 
-    await user.type(input, 'Who excels at algorithms?');
+    await user.type(input, 'Who excels at leadership?');
     await user.click(sendButton);
 
-    expect(screen.getByText('Who excels at algorithms?')).toBeInTheDocument();
+    expect(screen.getByText('Who excels at leadership?')).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText(/Mock answer to: Who excels at algorithms\?/i)).toBeInTheDocument();
+      expect(screen.getByText(/Matching active review evidence:/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Maria Santos/)).toBeInTheDocument();
+    expect(screen.getByText(/27-1-12345/)).toBeInTheDocument();
   });
 
   it('handles 429 rate limit gracefully with retry banner and preserved prompt', async () => {
@@ -244,5 +265,143 @@ describe('FacultyChatPage (#156)', () => {
     });
 
     expect(screen.getByText('Persistent query survives navigation')).toBeInTheDocument();
+  });
+
+  it('displays a clear recoverable error on 502 AI_PROVIDER_ERROR and succeeds on Retry Prompt (#297)', async () => {
+    let attempts = 0;
+    server.use(
+      http.post('*/functions/v1/chat', () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json(
+            {
+              code: 'AI_PROVIDER_ERROR',
+              message: 'The AI provider request failed.',
+              details: null,
+              hint: null,
+            },
+            { status: 502 }
+          );
+        }
+        return HttpResponse.json({ message: 'Students demonstrate strong teamwork across reviews.' });
+      })
+    );
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    const profile: FacultyProfile = {
+      id: 'f-1111-2222-3333-444444444444',
+      role: 'faculty',
+      status: 'active',
+      email: 'faculty.test@example.edu',
+      full_name: 'Test Faculty User',
+      department_id: '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <ProfileBootstrapper profile={profile}>
+            <ThemeProvider>
+              <ChatProvider>
+                <MemoryRouter initialEntries={['/faculty/chat']}>
+                  <FacultyChatPage />
+                </MemoryRouter>
+              </ChatProvider>
+            </ThemeProvider>
+          </ProfileBootstrapper>
+        </SessionProvider>
+      </QueryClientProvider>
+    );
+
+    const input = await screen.findByPlaceholderText(/Ask about student skills/i);
+    await user.type(input, 'Which students show teamwork?');
+    await user.click(screen.getByRole('button', { name: /Send Message/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('AI_PROVIDER_ERROR');
+    expect(alert).toHaveTextContent('The AI Chat Assistant could not complete your request right now.');
+    expect(alert).toHaveTextContent('Wait a moment and click Retry Prompt.');
+
+    await user.click(screen.getByRole('button', { name: 'Retry Prompt' }));
+    expect(await screen.findByText('Students demonstrate strong teamwork across reviews.')).toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
+
+  it('displays a clear recoverable timeout message on 504 AI_PROVIDER_TIMEOUT and succeeds on Retry Prompt (#297)', async () => {
+    let attempts = 0;
+    server.use(
+      http.post('*/functions/v1/chat', () => {
+        attempts += 1;
+        if (attempts === 1) {
+          return HttpResponse.json(
+            {
+              code: 'AI_PROVIDER_TIMEOUT',
+              message: 'The AI provider request timed out.',
+              details: null,
+              hint: 'Wait a moment and retry your prompt.',
+            },
+            { status: 504 }
+          );
+        }
+        return HttpResponse.json({ message: 'Students demonstrate strong teamwork across reviews.' });
+      })
+    );
+
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    const profile: FacultyProfile = {
+      id: 'f-1111-2222-3333-444444444444',
+      role: 'faculty',
+      status: 'active',
+      email: 'faculty.test@example.edu',
+      full_name: 'Test Faculty User',
+      department_id: '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb',
+      created_at: '2026-01-01T00:00:00Z',
+      updated_at: '2026-01-01T00:00:00Z',
+    };
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionProvider>
+          <ProfileBootstrapper profile={profile}>
+            <ThemeProvider>
+              <ChatProvider>
+                <MemoryRouter initialEntries={['/faculty/chat']}>
+                  <FacultyChatPage />
+                </MemoryRouter>
+              </ChatProvider>
+            </ThemeProvider>
+          </ProfileBootstrapper>
+        </SessionProvider>
+      </QueryClientProvider>
+    );
+
+    const input = await screen.findByPlaceholderText(/Ask about student skills/i);
+    await user.type(input, 'Which students show teamwork?');
+    await user.click(screen.getByRole('button', { name: /Send Message/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('AI_PROVIDER_TIMEOUT');
+    expect(alert).toHaveTextContent('The AI Chat Assistant timed out while generating a response.');
+    expect(alert).toHaveTextContent('Wait a moment and retry your prompt.');
+
+    await user.click(screen.getByRole('button', { name: 'Retry Prompt' }));
+    expect(await screen.findByText('Students demonstrate strong teamwork across reviews.')).toBeInTheDocument();
+    expect(attempts).toBe(2);
   });
 });

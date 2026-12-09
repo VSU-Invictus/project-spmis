@@ -37,6 +37,60 @@ export function useAuditLogs(
   });
 }
 
+export interface AuditLogPage {
+  entries: AuditLogEntry[];
+  total: number;
+}
+
+export function useAuditLogPage(limit: number, offset: number, search = '') {
+  const term = search.trim();
+  // Escape the literal regex first, then quote it for PostgREST's OR parser.
+  const pattern = term.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&');
+  const operand = `"${pattern.replace(/[\\"]/g, '\\$&')}"`;
+  const filter = term ? `(action.imatch.${operand},entity_type.imatch.${operand})` : undefined;
+  const params = { limit, offset, order: 'created_at.desc,id.asc', or: filter } as const;
+  return useQuery({
+    queryKey: [...queryKeys.auditLogs(params), 'counted-page'] as const,
+    queryFn: async (): Promise<AuditLogPage> => {
+      await waitForAuditLogMock();
+      let contentRange: string | null = null;
+      const entries = (await request<AuditLogEntry[]>(apiClient.GET('/rest/v1/audit_log_entries', {
+        params: { query: params, header: { Prefer: 'count=exact' } },
+      }).then(result => {
+        contentRange = result.response.headers.get('Content-Range');
+        return result;
+      }))) ?? [];
+      // Accept count metadata only when it describes this exact page. Some mock
+      // servers return a static Content-Range unrelated to the requested slice.
+      const range = /^((\d+)-(\d+)|\*)\/(\d+)$/.exec(contentRange ?? '');
+      // When a full page has missing or inconsistent metadata, expose at least
+      // one additional item so pagination can still advance to older entries.
+      const fallbackTotal = entries.length === limit ? offset + limit + 1 : offset + entries.length;
+      let total: number;
+      if (range?.[1] === '*' && entries.length === 0) {
+        const reportedTotal = Number(range[4]);
+        total = Number.isSafeInteger(reportedTotal) && reportedTotal <= offset
+          ? reportedTotal
+          : offset;
+      } else if (range?.[2] !== undefined && range[3] !== undefined) {
+        const start = Number(range[2]);
+        const end = Number(range[3]);
+        const reportedTotal = Number(range[4]);
+        const consistent = start === offset && end - start + 1 === entries.length &&
+          end < reportedTotal && reportedTotal >= offset + entries.length;
+        total = consistent ? reportedTotal : fallbackTotal;
+      } else {
+        // This is a lower-bound total; never walk the full audit table just to
+        // manufacture an exact count when the server omits/reports bad metadata.
+        total = fallbackTotal;
+      }
+      return { entries, total };
+    },
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1].or === filter ? previousData : undefined,
+  });
+}
+
 /** Request the exact count on the same first-page request used for the Dashboard preview. */
 export function useAuditLogPreview(limit: number) {
   const params = { limit, order: 'created_at.desc,id.asc' } as const;

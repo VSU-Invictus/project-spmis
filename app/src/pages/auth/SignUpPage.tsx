@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { startGoogleOAuth, supabase } from '../../lib/supabase';
+import { isPasswordRecoverySession, startGoogleOAuth, supabase } from '../../lib/supabase';
 import { FooterNav } from '../../components/navigation/FooterNav';
+import { AuthThemeToggle } from './AuthThemeToggle';
 import { termsSections } from './TermsPage';
 import logo from '../../../../mockup/assets/icons/SPMIS.png';
 import lightLogo from './assets/SPMIS_LM.png';
@@ -21,6 +22,7 @@ export default function SignUpPage() {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [hasSession, setHasSession] = useState<boolean>();
+  const [isRecoverySession, setIsRecoverySession] = useState(false);
   const [termsOpen, setTermsOpen] = useState(false);
   const [termsRead, setTermsRead] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -30,7 +32,14 @@ export default function SignUpPage() {
   useEffect(() => {
     if (!supabase) { setHasSession(false); return; }
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => { if (active) setHasSession(Boolean(data.session)); });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const activeSession = data.session;
+      setIsRecoverySession(
+        Boolean(activeSession) && isPasswordRecoverySession(activeSession?.access_token),
+      );
+      setHasSession(Boolean(activeSession));
+    });
     return () => { active = false; };
   }, []);
 
@@ -54,7 +63,14 @@ export default function SignUpPage() {
     return () => window.cancelAnimationFrame(frame);
   }, [termsOpen]);
 
-  if (hasSession) return <Navigate to="/pending-verification" replace />;
+  if (hasSession) {
+    return (
+      <Navigate
+        to={isRecoverySession ? '/signin?mode=reset' : '/pending-verification'}
+        replace
+      />
+    );
+  }
 
   function clearFieldError(field: 'email' | 'password' | 'confirmPassword') {
     setFieldErrors((current) => {
@@ -124,6 +140,7 @@ export default function SignUpPage() {
 
   return (
     <main className="signin-page auth-bg-grid">
+      <AuthThemeToggle />
       <div className="signin-layout">
         <section className="signin-brand" aria-label="About SPMIS">
           <img className="signin-logo" src={logo} alt="SPMIS — Student Profiling Management Information System" />

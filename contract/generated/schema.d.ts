@@ -976,6 +976,8 @@ export interface components {
         };
         /** @example eq.45b54332-e470-4c21-a839-7428c4f6bf42 */
         UuidEqualityFilter: string;
+        /** @example in.(45b54332-e470-4c21-a839-7428c4f6bf42,e48adc9e-1b79-4b92-9848-aa12b25d63d7) */
+        UuidInFilter: string;
         OwnProfileUpdate: {
             full_name: string;
         };
@@ -993,14 +995,16 @@ export interface components {
          *       "program_name": "Bachelor of Science in Computer Science",
          *       "visible_review_tags": [
          *         "research"
-         *       ]
+         *       ],
+         *       "has_active_reviews": true
          *     }
          */
         StudentSearchResult: components["schemas"]["StudentProfile"] & {
             program_name: string;
             visible_review_tags: components["schemas"]["NormalizedTag"][];
+            has_active_reviews?: boolean;
         };
-        /** @description Lowercased whitespace-tokenized tag. Backend normalizes before deduplicating. */
+        /** @description Lowercased comma-separated tag (trimmed, internal whitespace collapsed). Backend normalizes before deduplicating. */
         NormalizedTag: string;
         /**
          * @example {
@@ -1395,6 +1399,8 @@ export interface components {
         PreferReturnRepresentation: "return=representation" | "return=representation, code=403" | "return=representation, code=409";
         /** @description PostgREST filter, for example `eq.<uuid>`. */
         IdFilter: components["schemas"]["UuidEqualityFilter"];
+        /** @description PostgREST equality or set filter, for example `eq.<uuid>` or `in.(<uuid>,<uuid>)`. */
+        FacultyIdFilter: components["schemas"]["UuidEqualityFilter"] | components["schemas"]["UuidInFilter"];
         /** @description Required PostgREST equality filter, formatted as `eq.<uuid>`. */
         RequiredIdFilter: components["schemas"]["UuidEqualityFilter"];
         /** @description Native PostgREST OR expression using only the columns documented for this operation. Escape reserved PostgREST syntax in user input. Example: (full_name.ilike.*alex*,email.ilike.*alex*). */
@@ -1620,11 +1626,13 @@ export interface operations {
     listFaculty: {
         parameters: {
             query?: {
-                /** @description PostgREST filter, for example `eq.<uuid>`. */
-                id?: components["parameters"]["IdFilter"];
+                /** @description PostgREST equality or set filter, for example `eq.<uuid>` or `in.(<uuid>,<uuid>)`. */
+                id?: components["parameters"]["FacultyIdFilter"];
                 /** @description Native PostgREST OR expression using only the columns documented for this operation. Escape reserved PostgREST syntax in user input. Example: (full_name.ilike.*alex*,email.ilike.*alex*). */
                 or?: components["parameters"]["Search"];
                 department_id?: components["parameters"]["DepartmentFilter"];
+                /** @description Exclude pending applicant profiles from the admin faculty roster. */
+                status?: "neq.pending";
                 limit?: components["parameters"]["Limit"];
                 offset?: components["parameters"]["Offset"];
                 /** @description Stable order including a unique id tie-breaker. */

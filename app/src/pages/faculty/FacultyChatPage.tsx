@@ -122,20 +122,6 @@ export function FacultyChatPage() {
               </form>
             </div>
           </Card>
-
-          <aside className="ui-card ui-chat-context-card" aria-label="Referenced student">
-            <div className="faculty-chat-context-avatar">SP</div>
-            <h2>Sam Lee Parker</h2>
-            <p className="faculty-chat-context-id">ID: 24-1-00001</p>
-            <dl className="faculty-chat-context-meta">
-              <dt>Program</dt><dd>BS Computer Science</dd>
-              <dt>Year Level</dt><dd>3rd Year</dd>
-              <dt>Status</dt><dd><Badge variant="success">Good Standing</Badge></dd>
-              <dt>Tags</dt><dd><Badge variant="purple">Research</Badge> <Badge variant="cyan">Algorithms</Badge></dd>
-            </dl>
-            <p className="faculty-chat-context-note">Referenced record. Review conversations can synthesize evaluations across all enrolled students.</p>
-            <Link className="ui-btn ui-btn-outline" to="/faculty/students/24-1-00001">View Full Profile <span aria-hidden="true">→</span></Link>
-          </aside>
         </div>
         <p className="faculty-chat-footer-note">Use contributor assessments as context for your own decisions. Read full reviews and edit histories from the student roster.</p>
       </div>

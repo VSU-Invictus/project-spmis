@@ -9,6 +9,7 @@ export {
 } from './client';
 export {
   ApiRequestError,
+  formatReferencedEntityDeleteError,
   normalizeApiError,
   throwApiError,
   type ApiErrorShape,

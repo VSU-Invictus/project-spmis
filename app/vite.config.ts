@@ -1,4 +1,4 @@
-import { defineConfig, type Connect, type Plugin } from 'vitest/config';
+import { configDefaults, defineConfig, type Connect, type Plugin } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -51,11 +51,33 @@ function serveMockWorker(): Plugin {
   };
 }
 
+/** Serve the Redoc bundle at /api/docs in local Vite dev mode (Vercel handles /api/docs in production). */
+function serveDevDocs(): Plugin {
+  return {
+    name: 'serve-dev-docs',
+    configureServer(server) {
+      const docsPath = fileURLToPath(new URL('./server/redoc-spec.html', import.meta.url));
+      server.middlewares.use((req, res, next) => {
+        if (req.method !== 'GET' || req.url?.split('?')[0] !== '/api/docs') return next();
+        if (!existsSync(docsPath)) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'private, no-store');
+        createReadStream(docsPath).pipe(res);
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), serveMockup(), serveMockWorker()],
+  plugins: [react(), serveMockup(), serveMockWorker(), serveDevDocs()],
   test: {
+    include: [
+      'src/**/*.{test,spec}.{ts,tsx}',
+      'tests/**/*.{test,spec}.{ts,tsx,mjs}',
+    ],
     environment: 'node',
     setupFiles: ['./src/mocks/setupTests.ts'],
+    exclude: [...configDefaults.exclude, 'e2e/**'],
     maxWorkers: 2,
     testTimeout: 15_000,
     hookTimeout: 20_000,

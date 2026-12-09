@@ -5,6 +5,7 @@ const studentId = '45b54332-e470-4c21-a839-7428c4f6bf42';
 const programId = '8ef76d5f-e6b2-49aa-a627-171dee1b8b65';
 const departmentId = '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb';
 const ownerId = 'e48adc9e-1b79-4b92-9848-aa12b25d63d7';
+const adminId = 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab';
 const reviewWordLimit = 500;
 const onboardingUserId = '31300000-abcd-4000-8000-000000000011';
 const chatbotRateLimit = 3;
@@ -251,7 +252,17 @@ const facultyProfiles: MockFacultyProfile[] = [
     updated_at: now,
   },
   {
-    id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    id: 'a4f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+    email: 'unreferenced.faculty@example.edu',
+    full_name: 'Unreferenced Faculty',
+    department_id: departmentId,
+    role: 'faculty',
+    status: 'active',
+    created_at: now,
+    updated_at: now,
+  },
+  {
+    id: adminId,
     email: 'admin@example.edu',
     full_name: 'SPMIS Administrator',
     department_id: departmentId,
@@ -272,7 +283,16 @@ const restore = <T>(target: T[], initial: T[]) => {
   target.splice(0, target.length, ...structuredClone(initial));
 };
 
-const auditLogs = [
+const auditLogs: Array<{
+  id: string;
+  actor_id: string;
+  actor_role: string;
+  action: string;
+  entity_type: string;
+  entity_id: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+}> = [
   {
     id: '9e259155-705c-46fb-9530-c0f100cfca0f',
     actor_id: ownerId,
@@ -284,6 +304,35 @@ const auditLogs = [
     created_at: now,
   },
 ];
+const initialAuditLogs = structuredClone(auditLogs);
+
+function formatStudentFullName(student: {
+  first_name: string;
+  middle_name?: string | null;
+  last_name: string;
+}): string {
+  return [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(' ');
+}
+
+function recordAdminAudit(action: string, entityType: string, entityId: string, name: string) {
+  auditLogs.push({
+    id: crypto.randomUUID(),
+    actor_id: adminId,
+    actor_role: 'admin',
+    action,
+    entity_type: entityType,
+    entity_id: entityId,
+    metadata: { name },
+    created_at: new Date().toISOString(),
+  });
+}
+
+function matchesChatTag(message: string, rawTag: string): boolean {
+  const tag = rawTag.trim().toLowerCase();
+  if (!tag) return false;
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i').test(message);
+}
 
 let chatbotCallCount = 0;
 let nextReviewId = 1;
@@ -316,6 +365,11 @@ const countWords = (text: string): number => text.match(/\S+/g)?.length ?? 0;
 const matches = (value: string, filter: string | null): boolean => {
   if (!filter) return true;
   if (filter.startsWith('eq.')) return value === filter.slice(3);
+  if (filter.startsWith('neq.')) return value !== filter.slice(4);
+  if (filter.startsWith('in.(') && filter.endsWith(')')) {
+    const allowed = filter.slice(4, -1).split(',').map((item) => item.trim());
+    return allowed.includes(value);
+  }
   if (filter.startsWith('ilike.')) {
     return value.toLowerCase().includes(filter.slice(6).replace(/^\*|\*$/g, '').toLowerCase());
   }
@@ -397,11 +451,25 @@ const reviewValidationError = (code: 'REVIEW_BODY_REQUIRED' | 'REVIEW_WORD_LIMIT
       hint: code === 'REVIEW_BODY_REQUIRED'
         ? 'Add review text and submit it again.'
         : 'Shorten the review and submit it again.',
-    },
-    { status: 422 },
+      },
+      { status: 422 },
   );
 
-export function auditLogHandler(origin = '*') {
+function auditLogSearch(expression: string | null) {
+  if (!expression) return () => true;
+
+  const filters = Array.from(
+    expression.matchAll(/(?:\(|,)(action|entity_type)\.imatch\."((?:\\.|[^"\\])*)"(?=,|\)$)/g),
+    ([, column, operand]) => ({
+      column: column as 'action' | 'entity_type',
+      pattern: new RegExp(operand.replace(/\\(["\\])/g, '$1'), 'i'),
+    }),
+  );
+  return (entry: Pick<(typeof auditLogs)[number], 'action' | 'entity_type'>) =>
+    filters.some(({ column, pattern }) => pattern.test(entry[column]));
+}
+
+export function auditLogHandler(origin = '*', entries: readonly (typeof auditLogs)[number][] = auditLogs) {
   return http.get(`${origin}/rest/v1/audit_log_entries`, async ({ request }) => {
     await delay(10);
     const { searchParams } = new URL(request.url);
@@ -409,7 +477,9 @@ export function auditLogHandler(origin = '*') {
     const limit = Number(searchParams.get('limit') ?? 20);
     const ascending = searchParams.get('order') === 'created_at.asc,id.asc';
     const exactCount = request.headers.get('Prefer')?.split(',').some(value => value.trim() === 'count=exact');
-    const records = auditLogs.filter(entry =>
+    const matchesSearch = auditLogSearch(searchParams.get('or'));
+    const records = entries.filter(entry =>
+      matchesSearch(entry) &&
       matches(entry.action, searchParams.get('action')) && matches(entry.actor_role, searchParams.get('actor_role')),
     ).sort((a, b) => {
       const dateOrder = Date.parse(a.created_at) - Date.parse(b.created_at);
@@ -447,19 +517,32 @@ export const handlers = [
     const ownerFilter = url.searchParams.get('owner_id');
     const ownerDepartmentFilter = url.searchParams.get('owner_department_id');
     const tagFilter = url.searchParams.get('tag');
-    const result = students.filter((student) => {
-      const text = `${student.first_name} ${student.middle_name ?? ''} ${student.last_name} ${student.student_id_number}`.toLowerCase();
-      const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
-      const matchingFilteredReviews = matchingReviews.filter((review) =>
-        matches(review.owner_id, ownerFilter)
-        && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
-        && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
-      );
-      const hasReviewFilter = Boolean(ownerFilter || ownerDepartmentFilter || tagFilter);
-      return matches(student.program_id, programFilter)
-        && (!query || text.includes(query) || matchingFilteredReviews.some((review) => review.body_text.toLowerCase().includes(query)))
-        && (!hasReviewFilter || matchingFilteredReviews.length > 0);
-    });
+    const result = students
+      .filter((student) => {
+        const text = `${student.first_name} ${student.middle_name ?? ''} ${student.last_name} ${student.student_id_number}`.toLowerCase();
+        const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
+        const matchingFilteredReviews = matchingReviews.filter((review) =>
+          matches(review.owner_id, ownerFilter)
+          && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
+          && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
+        );
+        const hasReviewFilter = Boolean(ownerFilter || ownerDepartmentFilter || tagFilter);
+        return matches(student.program_id, programFilter)
+          && (!query || text.includes(query) || matchingFilteredReviews.some((review) => review.body_text.toLowerCase().includes(query)))
+          && (!hasReviewFilter || matchingFilteredReviews.length > 0);
+      })
+      .map((student) => {
+        const matchingReviews = reviews.filter((review) => review.student_id === student.id && review.status === 'active');
+        const matchingFilteredReviews = matchingReviews.filter((review) =>
+          matches(review.owner_id, ownerFilter)
+          && (!ownerDepartmentFilter || matches(departmentId, ownerDepartmentFilter))
+          && (!tagFilter || review.tags.includes(tagFilter.toLowerCase())),
+        );
+        return {
+          ...student,
+          has_active_reviews: matchingFilteredReviews.length > 0,
+        };
+      });
     return rosterPage(request, result, (left, right) =>
       left.last_name.localeCompare(right.last_name) || left.first_name.localeCompare(right.first_name),
     );
@@ -565,6 +648,7 @@ export const handlers = [
     };
 
     students.push(student);
+    recordAdminAudit('student.created', 'student', student.id, formatStudentFullName(student));
     return HttpResponse.json([student], { status: 201 });
   }),
 
@@ -604,6 +688,7 @@ export const handlers = [
     }
 
     student.updated_at = new Date().toISOString();
+    recordAdminAudit('student.updated', 'student', student.id, formatStudentFullName(student));
     return HttpResponse.json([student]);
   }),
 
@@ -652,6 +737,7 @@ export const handlers = [
     }
 
     students.splice(index, 1);
+    recordAdminAudit('student.deleted', 'student', target.id, formatStudentFullName(target));
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -692,7 +778,7 @@ export const handlers = [
       body_text: text,
       body_document: body.body_document ?? { blocks: [] },
       status: 'active' as const,
-      tags: [...new Set((body.tags ?? []).flatMap((tag) => tag.toLowerCase().trim().split(/\s+/).filter(Boolean)))],
+      tags: [...new Set((body.tags ?? []).map((tag) => tag.trim().toLowerCase().replace(/\s+/gu, ' ')).filter(Boolean))],
       attachments: [],
       created_at: timestamp,
       updated_at: timestamp,
@@ -744,7 +830,7 @@ export const handlers = [
     review.body_text = text;
     review.body_document = body.body_document ?? { blocks: [] };
     if (body.tags !== undefined) {
-      review.tags = [...new Set(body.tags.flatMap((tag) => tag.toLowerCase().trim().split(/\s+/).filter(Boolean)))];
+      review.tags = [...new Set(body.tags.map((tag) => tag.trim().toLowerCase().replace(/\s+/gu, ' ')).filter(Boolean))];
     }
     review.updated_at = timestamp;
     return HttpResponse.json(review);
@@ -833,7 +919,20 @@ export const handlers = [
     }
     const body: unknown = await request.json().catch(() => null);
     const message = isRecord(body) && typeof body.message === 'string' ? body.message : '';
-    return HttpResponse.json({ message: `Mock answer to: ${message}` });
+    const matchingReviews = reviews.filter((review) =>
+      review.status === 'active' &&
+      review.tags.some((tag) => matchesChatTag(message, tag))
+    );
+    const citations = matchingReviews.flatMap((review) => {
+      const student = students.find((item) => item.id === review.student_id);
+      return student
+        ? [`${student.first_name} ${student.last_name} (student ${student.student_id_number}, review ${review.id}): "${review.body_text}"`]
+        : [];
+    });
+    const responseMessage = citations.length > 0
+      ? `Matching active review evidence: ${citations.join(' ')}`
+      : 'No matching active review evidence was found.';
+    return HttpResponse.json({ message: responseMessage });
   }),
 
   http.get('*/rest/v1/faculty_profiles', async ({ request }) => {
@@ -908,6 +1007,7 @@ export const handlers = [
     };
 
     facultyProfiles.push(profile);
+    recordAdminAudit('faculty.created', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json([profile], { status: 201 });
   }),
 
@@ -981,6 +1081,7 @@ export const handlers = [
       payload: { full_name: profile.full_name, email, department_id: profile.department_id },
       status: 'pending', submitted_by: ownerId, decided_by: null, decision_reason: null, created_at: timestamp, decided_at: null,
     });
+    recordAdminAudit('faculty.invited', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json({ id: profile.id, email, status: 'pending' }, { status: 201 });
   }),
 
@@ -1025,6 +1126,7 @@ export const handlers = [
     }
 
     profile.updated_at = new Date().toISOString();
+    recordAdminAudit('faculty.updated', 'faculty', profile.id, profile.full_name);
     return HttpResponse.json([profile]);
   }),
 
@@ -1073,6 +1175,7 @@ export const handlers = [
     }
 
     facultyProfiles.splice(index, 1);
+    recordAdminAudit('faculty.deleted', 'faculty', target.id, target.full_name);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1185,7 +1288,7 @@ export const handlers = [
 
     const timestamp = new Date().toISOString();
     const department = {
-      id: `mock-department-${departments.length + 1}`,
+      id: crypto.randomUUID(),
       name,
       status: 'approved' as const,
       proposed_by: null,
@@ -1194,6 +1297,7 @@ export const handlers = [
     };
 
     departments.push(department);
+    recordAdminAudit('department.created', 'department', department.id, department.name);
     return HttpResponse.json([department], { status: 201 });
   }),
 
@@ -1235,6 +1339,7 @@ export const handlers = [
 
     department.name = name;
     department.updated_at = new Date().toISOString();
+    recordAdminAudit('department.updated', 'department', department.id, department.name);
 
     return HttpResponse.json([department]);
   }),
@@ -1258,7 +1363,8 @@ export const handlers = [
       );
     }
 
-    departments.splice(index, 1);
+    const [removedDepartment] = departments.splice(index, 1);
+    recordAdminAudit('department.deleted', 'department', removedDepartment.id, removedDepartment.name);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1295,7 +1401,7 @@ export const handlers = [
 
     const timestamp = new Date().toISOString();
     const program = {
-      id: `mock-program-${programs.length + 1}`,
+      id: crypto.randomUUID(),
       name,
       status: 'approved' as const,
       proposed_by: null,
@@ -1304,6 +1410,7 @@ export const handlers = [
     };
 
     programs.push(program);
+    recordAdminAudit('program.created', 'program', program.id, program.name);
     return HttpResponse.json([program], { status: 201 });
   }),
 
@@ -1345,6 +1452,7 @@ export const handlers = [
 
     program.name = name;
     program.updated_at = new Date().toISOString();
+    recordAdminAudit('program.updated', 'program', program.id, program.name);
 
     return HttpResponse.json([program]);
   }),
@@ -1368,7 +1476,8 @@ export const handlers = [
       );
     }
 
-    programs.splice(index, 1);
+    const [removedProgram] = programs.splice(index, 1);
+    recordAdminAudit('program.deleted', 'program', removedProgram.id, removedProgram.name);
     return new HttpResponse(null, { status: 204 });
   }),
 
@@ -1385,6 +1494,7 @@ export const __resetMocks = () => {
   restore(departments, initialDepartments);
   restore(programs, initialPrograms);
   restore(facultyProfiles, initialFacultyProfiles);
+  restore(auditLogs, initialAuditLogs);
   restore(reviews, [initialReview]);
   restore(reviewRevisions, [initialRevision]);
 };

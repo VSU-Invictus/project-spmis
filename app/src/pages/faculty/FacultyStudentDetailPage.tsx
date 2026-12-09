@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { z } from 'zod';
 import { AppShell } from '../../components/navigation/AppShell';
 import {
   Alert,
@@ -30,6 +31,45 @@ import {
 } from '../../hooks';
 import { ApiRequestError } from '../../lib/api';
 import './FacultyStudentDetailPage.css';
+
+const studentIdSchema = z.uuid();
+const slowLoadingDelay = 8000;
+const RAW_POSTGRES_UUID_SYNTAX_PATTERN = /invalid input syntax for type uuid/i;
+
+function isStudentNotFoundOrInvalidUuidError(error: Error | null): boolean {
+  if (!error) return false;
+  if (error instanceof ApiRequestError) {
+    if (error.code === '22P02' || error.code === 'PGRST116' || error.code === 'NOT_FOUND') {
+      return true;
+    }
+    if (error.status === 404) {
+      return true;
+    }
+    if (error.details && RAW_POSTGRES_UUID_SYNTAX_PATTERN.test(error.details)) {
+      return true;
+    }
+  }
+  return RAW_POSTGRES_UUID_SYNTAX_PATTERN.test(error.message);
+}
+
+function shouldRetryRead(failureCount: number, error: Error) {
+  const status = error instanceof ApiRequestError ? error.status : undefined;
+  const isTransient = status === undefined || status === 408 || status === 429 || status >= 500;
+  return isTransient && failureCount < 1;
+}
+
+function useSlowLoading(studentId: string | undefined, isLoading: boolean) {
+  const [slowStudentId, setSlowStudentId] = useState<string>();
+
+  useEffect(() => {
+    setSlowStudentId(undefined);
+    if (!studentId || !isLoading) return;
+    const timer = window.setTimeout(() => setSlowStudentId(studentId), slowLoadingDelay);
+    return () => window.clearTimeout(timer);
+  }, [studentId, isLoading]);
+
+  return isLoading && studentId !== undefined && slowStudentId === studentId;
+}
 
 function formatIsoDate(value?: string | null): string {
   if (!value) return '';
@@ -71,7 +111,7 @@ function buildAiReviewSummary(
 }
 
 function ReviewRevisionsSection({ reviewId }: { reviewId: string }) {
-  const { data: revisions, isPending, isError, error } = useReviewRevisions({
+  const { data: revisions, isPending, isError } = useReviewRevisions({
     review_id: `eq.${reviewId}`,
     order: 'edited_at.desc,id.asc',
   });
@@ -87,7 +127,7 @@ function ReviewRevisionsSection({ reviewId }: { reviewId: string }) {
         {isPending && <small className="muted">Loading edit history…</small>}
         {isError && (
           <small style={{ color: 'var(--destructive)' }}>
-            Unable to load edit history: {error?.message}
+            Unable to load edit history. Please try again later.
           </small>
         )}
         {!isPending && !isError && revisionCount === 0 && (
@@ -124,6 +164,9 @@ export function FacultyStudentDetailPage() {
   const { profile } = useSession();
 
   const isNewReviewRoute = location.pathname.endsWith('/new-review');
+  const isActiveFaculty = profile?.role === 'faculty' && profile?.status === 'active';
+  const studentId = studentIdSchema.safeParse(id).data;
+  const studentsPath = profile?.role === 'admin' ? '/admin/students' : '/faculty/students';
   const [editingReview, setEditingReview] = useState<Review | null>(null);
   const [deletingReview, setDeletingReview] = useState<Review | null>(null);
   const [openKebabId, setOpenKebabId] = useState<string | null>(null);
@@ -158,33 +201,34 @@ export function FacultyStudentDetailPage() {
     return () => document.removeEventListener('click', handleDocumentClick);
   }, []);
 
-  const {
-    data: student,
-    isPending: rawIsStudentPending,
-    isError: isStudentError,
-    error: studentError,
-  } = useStudentById(id);
-  const isStudentPending = useMinimumLoadingDuration(rawIsStudentPending);
+  const canLoadStudent = Boolean(studentId) && (!isNewReviewRoute || isActiveFaculty);
+  const studentQuery = useStudentById(studentId, {
+    enabled: canLoadStudent,
+    retry: shouldRetryRead,
+  });
+  const { data: student } = studentQuery;
+  const isStudentLoading = useMinimumLoadingDuration(studentQuery.isLoading);
+  const isStudentSlow = useSlowLoading(studentId, studentQuery.isLoading);
 
-  const { data: programs, isPending: isProgramsPending } = usePrograms();
+  const { data: programs, isPending: isProgramsPending } = usePrograms(undefined, {
+    enabled: canLoadStudent,
+  });
 
-  const {
-    data: reviews,
-    isPending: rawIsReviewsPending,
-    isError: isReviewsError,
-    error: reviewsError,
-  } = useStudentReviews(
-    id
+  const reviewsQuery = useStudentReviews(
+    studentId
       ? {
-          student_id: `eq.${id}`,
+          student_id: `eq.${studentId}`,
           order: 'created_at.desc,id.asc',
         }
       : undefined,
     {
-      enabled: Boolean(id),
+      enabled: Boolean(studentId) && !isNewReviewRoute,
+      retry: shouldRetryRead,
     }
   );
-  const isReviewsPending = useMinimumLoadingDuration(rawIsReviewsPending);
+  const { data: reviews } = reviewsQuery;
+  const isReviewsLoading = useMinimumLoadingDuration(reviewsQuery.isLoading);
+  const isReviewsSlow = useSlowLoading(studentId, reviewsQuery.isLoading);
 
   const setReviewStatusMutation = useSetReviewStatus({
     onSuccess: (result) => {
@@ -199,7 +243,12 @@ export function FacultyStudentDetailPage() {
       }
     },
     onError: (err) => {
-      if (err instanceof ApiRequestError) {
+      if (isStudentNotFoundOrInvalidUuidError(err)) {
+        setActionError({
+          message: 'Unable to update this review because the record reference is invalid or no longer available.',
+          hint: 'Refresh the page and try again.',
+        });
+      } else if (err instanceof ApiRequestError) {
         setActionError({
           code: err.code,
           message: err.message,
@@ -211,8 +260,6 @@ export function FacultyStudentDetailPage() {
       }
     },
   });
-
-  const isActiveFaculty = profile?.role === 'faculty' && profile?.status === 'active';
 
   const visibleReviews = useMemo(() => {
     if (!reviews) return [];
@@ -250,9 +297,53 @@ export function FacultyStudentDetailPage() {
     return matched?.name ? formatShortProgramName(matched.name) : 'Unknown program';
   }, [student, programs, isProgramsPending]);
 
+  let studentFeedback = null;
+  if (!studentId) {
+    studentFeedback = (
+      <EmptyState
+        title="Invalid student link"
+        description="Go back to the student directory and open the profile from there."
+      />
+    );
+  } else if (studentQuery.isError && isStudentNotFoundOrInvalidUuidError(studentQuery.error)) {
+    studentFeedback = (
+      <EmptyState
+        title="Student not found"
+        description="This student record could not be found or the link is invalid. Return to the student directory to select a valid student."
+      />
+    );
+  } else if (studentQuery.isError) {
+    studentFeedback = (
+      <EmptyState
+        role="alert"
+        title="Unable to load student profile"
+        description="Try loading the profile again or return to the student directory."
+        action={<Button onClick={() => void studentQuery.refetch()}>Retry profile</Button>}
+      />
+    );
+  } else if (studentQuery.isPending && studentQuery.isPaused) {
+    studentFeedback = (
+      <Alert title="Waiting for a connection" description="The student profile will load when your connection returns." />
+    );
+  } else if (isStudentSlow) {
+    studentFeedback = (
+      <Alert title="Student profile is taking longer than expected" description="You can keep waiting or return to the student directory." />
+    );
+  } else if (isStudentLoading) {
+    studentFeedback = (
+      <div role="status" aria-label="Loading student profile">
+        <CardSkeleton />
+      </div>
+    );
+  } else if (studentQuery.isSuccess && !student) {
+    studentFeedback = (
+      <EmptyState title="Student unavailable" description="This student record is missing or unavailable to your account." />
+    );
+  }
+
   if (isNewReviewRoute) {
     if (!isActiveFaculty) {
-      return <Navigate to={id ? `/faculty/students/${id}` : '/faculty/students'} replace />;
+      return <Navigate to={studentId ? `/faculty/students/${studentId}` : studentsPath} replace />;
     }
 
     return (
@@ -263,12 +354,12 @@ export function FacultyStudentDetailPage() {
       >
         <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <Link
-            to={id ? `/faculty/students/${id}` : '/faculty/students'}
+            to={student ? `/faculty/students/${student.id}` : studentsPath}
             data-student-link
             className="ui-link-neutral back-link"
             style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: 'fit-content', fontSize: '13px' }}
           >
-            <span className="arrow-left">&larr;</span> Back to student
+            <span className="arrow-left">&larr;</span> {student ? 'Back to student' : 'Back to students'}
           </Link>
 
           <div className="header">
@@ -282,16 +373,9 @@ export function FacultyStudentDetailPage() {
             </div>
           </div>
 
-          {isStudentPending && <CardSkeleton />}
+          {studentFeedback}
 
-          {!isStudentPending && !student && (
-            <EmptyState
-              title="Student not found"
-              description="This student record is unavailable or could not be found."
-            />
-          )}
-
-          {!isStudentPending && student && (
+          {student && !isStudentLoading && (
             <ReviewFormModal
               isOpen
               asPage
@@ -320,7 +404,7 @@ export function FacultyStudentDetailPage() {
     >
       <div style={{ padding: '8px 0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <Link
-          to={profile?.role === 'admin' ? '/admin/students' : '/faculty/students'}
+          to={studentsPath}
           className="ui-link-neutral back-link"
           style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', width: 'fit-content', fontSize: '13px' }}
         >
@@ -359,7 +443,7 @@ export function FacultyStudentDetailPage() {
           )}
         </div>
 
-        {(isStudentError || isReviewsError || actionError) && (
+        {actionError && (
           <div
             role="alert"
             style={{
@@ -371,34 +455,18 @@ export function FacultyStudentDetailPage() {
               fontSize: '13px',
             }}
           >
-            {actionError ? (
-              <>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {actionError.code && <Badge variant="destructive">{actionError.code}</Badge>}
-                  <strong>{actionError.message}</strong>
-                </div>
-                {actionError.details && <div style={{ marginTop: '4px' }}>{actionError.details}</div>}
-                {actionError.hint && <div style={{ marginTop: '4px', fontWeight: 600 }}>Hint: {actionError.hint}</div>}
-              </>
-            ) : (
-              <>
-                <strong>Error loading student record:</strong>{' '}
-                {studentError?.message || reviewsError?.message}
-              </>
-            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {actionError.code && <Badge variant="destructive">{actionError.code}</Badge>}
+              <strong>{actionError.message}</strong>
+            </div>
+            {actionError.details && <div style={{ marginTop: '4px' }}>{actionError.details}</div>}
+            {actionError.hint && <div style={{ marginTop: '4px', fontWeight: 600 }}>Hint: {actionError.hint}</div>}
           </div>
         )}
 
-        {isStudentPending && <CardSkeleton />}
+        {studentFeedback}
 
-        {!isStudentPending && !student && (
-          <EmptyState
-            title="Student not found"
-            description="This student record is unavailable or could not be found."
-          />
-        )}
-
-        {!isStudentPending && student && (
+        {student && !isStudentLoading && (
           <>
             {/* Basic Information Card */}
             <section className="ui-card basic-info-card" aria-label="Basic Information">
@@ -433,7 +501,7 @@ export function FacultyStudentDetailPage() {
                 <div className="basic-info-col">
                   <dt className="basic-info-label">REVIEW TAGS</dt>
                   <dd className="basic-info-value" data-student-tags>
-                    {activeTags.length > 0 ? (
+                    {reviewsQuery.isSuccess && activeTags.length > 0 && (
                       <TagCluster
                         maxVisible={2}
                         tags={activeTags.map((tag) => ({
@@ -441,48 +509,55 @@ export function FacultyStudentDetailPage() {
                           variant: getTagBadgeVariant(tag),
                         }))}
                       />
-                    ) : (
-                      <Badge variant="neutral">No active reviews</Badge>
+                    )}
+                    {reviewsQuery.isSuccess && activeTags.length === 0 && (
+                      <Badge variant="neutral">
+                        {activeReviews.length > 0 ? 'No review tags' : 'No active reviews'}
+                      </Badge>
+                    )}
+                    {!reviewsQuery.isSuccess && (
+                      <span className="muted">See visible reviews below.</span>
                     )}
                   </dd>
                 </div>
               </dl>
             </section>
 
-            {/* AI Review Summary Card */}
-            <section className="ui-card ai-summary-card" aria-labelledby="ai-summary-title">
-              <div className="ai-summary-header">
-                <div className="ai-summary-heading">
-                  <span className="ai-summary-icon" aria-hidden="true">
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
-                      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
-                    </svg>
-                  </span>
-                  <h2 className="ai-summary-title" id="ai-summary-title">
-                    AI Review Summary
-                  </h2>
+            {reviewsQuery.isSuccess && (
+              <section className="ui-card ai-summary-card" aria-labelledby="ai-summary-title">
+                <div className="ai-summary-header">
+                  <div className="ai-summary-heading">
+                    <span className="ai-summary-icon" aria-hidden="true">
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+                        <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
+                      </svg>
+                    </span>
+                    <h2 className="ai-summary-title" id="ai-summary-title">
+                      AI Review Summary
+                    </h2>
+                  </div>
+                  <Badge variant="purple" className="ai-summary-badge">
+                    AI-generated
+                  </Badge>
                 </div>
-                <Badge variant="purple" className="ai-summary-badge">
-                  AI-generated
-                </Badge>
-              </div>
-              <p className="ai-summary-text">
-                {buildAiReviewSummary(fullName, activeReviews, activeTags)}
-              </p>
-              <p className="ai-summary-meta">
-                Generated from <span data-ai-review-count data-testid="ai-review-count">{activeReviews.length}</span> active {activeReviews.length === 1 ? 'review' : 'reviews'}. Hidden and deleted reviews are excluded.
-              </p>
-            </section>
+                <p className="ai-summary-text">
+                  {buildAiReviewSummary(fullName, activeReviews, activeTags)}
+                </p>
+                <p className="ai-summary-meta">
+                  Generated from <span data-ai-review-count data-testid="ai-review-count">{activeReviews.length}</span> active {activeReviews.length === 1 ? 'review' : 'reviews'}. Hidden and deleted reviews are excluded.
+                </p>
+              </section>
+            )}
 
             {/* Visible Reviews Section */}
             <div
@@ -497,20 +572,37 @@ export function FacultyStudentDetailPage() {
             </p>
 
             <section id="reviews" aria-label="Student reviews">
-              {isReviewsPending && (
-                <>
-                  <CardSkeleton />
-                  <CardSkeleton />
-                </>
+              {reviewsQuery.isError && (
+                <EmptyState
+                  role="alert"
+                  title="Unable to load reviews"
+                  description="Try loading the reviews again."
+                  action={<Button onClick={() => void reviewsQuery.refetch()}>Retry reviews</Button>}
+                />
               )}
 
-              {!isReviewsPending && visibleReviews.length === 0 && (
+              {reviewsQuery.isPending && reviewsQuery.isPaused && (
+                <Alert title="Reviews are waiting for a connection" description="Reviews will load when your connection returns." />
+              )}
+
+              {isReviewsSlow && (
+                <Alert title="Reviews are taking longer than expected" description="You can keep viewing the student profile while they load." />
+              )}
+
+              {!reviewsQuery.isError && !reviewsQuery.isPaused && !isReviewsSlow && isReviewsLoading && (
+                <div role="status" aria-label="Loading reviews">
+                  <CardSkeleton />
+                  <CardSkeleton />
+                </div>
+              )}
+
+              {reviewsQuery.isSuccess && !isReviewsLoading && visibleReviews.length === 0 && (
                 <Card className="empty" style={{ padding: '24px', textAlign: 'center' }}>
                   No visible reviews yet. Be the first to write one.
                 </Card>
               )}
 
-              {!isReviewsPending &&
+              {!isReviewsLoading &&
                 visibleReviews.map((review) => {
                   const isOwner = isActiveFaculty && review.owner_id === profile?.id;
                   const isHidden = review.status === 'hidden';

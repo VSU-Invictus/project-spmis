@@ -13,7 +13,7 @@ import {
   type FacultyListItem, type UpdateFacultyByAdminInput, type Department,
 } from '../../hooks';
 import { facultyEditSchema, type FacultyEditValues } from '../../lib/validation/faculty';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import './AdminFacultyPage.css';
 import './AdminRemoveButton.css';
 
@@ -202,7 +202,7 @@ function FacultyRemoveDialog({ id, isSelf, onClose, onSaved }: {
       onSaved('Faculty Removed Successfully');
       onClose();
     } catch (error) {
-      setRequestError(error instanceof Error ? error : new Error('Unable to remove faculty.'));
+      setRequestError(formatReferencedEntityDeleteError(error, 'Faculty'));
     } finally { submitting.current = false; }
   };
   return <RemoveConfirmationModal open onClose={close} entityLabel="Faculty"
@@ -224,7 +224,7 @@ function FacultyManagement({ profileId }: { profileId: string }) {
   // JSON.stringify must also escape the pattern's backslashes and embedded quotes.
   const pattern = JSON.stringify(`%${search.trim().replace(/[\\%_*]/g, '\\$&')}%`);
   const faculty = useFacultyPage({ or: search.trim() ? `(full_name.ilike.${pattern},email.ilike.${pattern})` : undefined,
-    department_id: departmentId ? `eq.${departmentId}` : undefined,
+    department_id: departmentId ? `eq.${departmentId}` : undefined, status: 'neq.pending',
     limit: pageSize, offset: (page - 1) * pageSize, order: 'created_at.desc,id.asc' });
   const queue = useAdminQueueBrowse('faculty_account', profileId);
   useEffect(() => {
@@ -268,7 +268,7 @@ function FacultyManagement({ profileId }: { profileId: string }) {
       {departments.isError && <RequestError error={departments.error} retry={() => void departments.refetch()} />}
       {faculty.isError ? <RequestError error={faculty.error} retry={() => { if (page > 1) setPage(1); else void faculty.refetch(); }} /> :
         <DataTable layoutMode="flex" ariaLabel="Faculty roster" data={faculty.data?.faculty ?? []} getRowId={row => row.id}
-          isLoading={faculty.isPending || faculty.isFetching} emptyTitle={search || departmentId ? 'No matching faculty' : 'No faculty yet'}
+          isLoading={faculty.isPending && faculty.data === undefined} emptyTitle={search || departmentId ? 'No matching faculty' : 'No faculty yet'}
           emptyDescription={search || departmentId ? 'Try adjusting your search or filters.' : 'Faculty records will appear here when they are added.'}
           pagination={{ page, pageSize, totalEntries: faculty.data?.total ?? 0, onPageChange: setPage,
             onPageSizeChange: size => { setPageSize(size); setPage(1); } }}

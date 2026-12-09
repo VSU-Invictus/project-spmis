@@ -17,7 +17,7 @@ describe('shared form schemas', () => {
     });
 
     expect(result.success).toBe(true);
-    if (result.success) expect(result.data.tags).toEqual(['research', 'mentoring']);
+    if (result.success) expect(result.data.tags).toEqual(['research mentoring', 'research']);
     expect(reviewSchema.safeParse({
       student_id: uuid,
       body_document: { blocks: [{ type: 'paragraph', content: [{ text: '  ' }] }] },

@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(38);
+select plan(49);
 
 -- Capture exception hints without bypassing the caller's grants or RLS.
 create function pg_temp.faculty_delete_error(profile_id uuid)
@@ -117,6 +117,149 @@ select lives_ok(
   $$delete from public.faculty_profiles where email = 'new.faculty@example.test'$$,
   'admin can delete an unreferenced faculty profile'
 );
+
+set local role service_role;
+set local request.jwt.claim.sub = '';
+
+select lives_ok(
+  $$select * from public.decide_applications_transaction(
+    '30000000-0000-4000-8000-000000000004',
+    jsonb_build_object(
+      'decision', 'approve',
+      'application_ids', (
+        select jsonb_agg(id) from public.approval_queue_items
+        where type = 'faculty_account'
+          and status = 'pending'
+          and payload->>'email' = 'faculty.two@example.test'
+      )
+    )
+  )$$,
+  'service role approves the faculty account used by the deletion test'
+);
+
+select ok(
+  exists (
+    select 1
+    from public.faculty_profiles f
+    join public.approval_queue_items q on q.submitted_by = f.id
+    join public.notifications n on n.recipient_id = f.id
+      and n.payload->>'application_id' = q.id::text
+    where f.id = '30000000-0000-4000-8000-000000000005'
+      and f.status = 'active'
+      and q.status = 'approved'
+  ),
+  'approved faculty account has its decision notification'
+);
+
+reset role;
+insert into public.audit_log_entries (id, actor_id, actor_role, action, entity_type, entity_id)
+values (
+  '90000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000005',
+  'faculty',
+  'review.deleted',
+  'review',
+  '30000000-0000-4000-8000-000000000015'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+
+select lives_ok(
+  $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
+  'admin can delete approved faculty referenced by audit history, an approval item, and a notification'
+);
+
+select is_empty(
+  $$select id from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000005'$$,
+  'faculty profile with audit history is removed'
+);
+
+select results_eq(
+  $$select actor_id, actor_role, action from public.audit_log_entries
+    where id = '90000000-0000-4000-8000-000000000005'$$,
+  $$values ('30000000-0000-4000-8000-000000000005'::uuid, 'faculty'::text, 'review.deleted'::text)$$,
+  'the historical audit entry retains its actor ID, role, and action'
+);
+
+select ok(
+  exists (
+    select 1 from public.audit_log_entries
+    where entity_id = '30000000-0000-4000-8000-000000000005'
+      and action = 'faculty_profile.deleted'
+      and actor_id = '30000000-0000-4000-8000-000000000004'
+      and actor_role = 'admin'
+  ),
+  'the faculty deletion has its own audit entry attributed to the admin'
+);
+
+select ok(
+  exists (
+    select 1 from public.approval_queue_items
+    where type = 'faculty_account'
+      and payload->>'email' = 'faculty.two@example.test'
+      and submitted_by is null
+  ),
+  'deleting a faculty submitter preserves the queue item and clears submitted_by'
+);
+
+reset role;
+select is(
+  (select count(*) from public.notifications where recipient_id = '30000000-0000-4000-8000-000000000005'),
+  0::bigint,
+  'deleting the faculty profile cascades its notifications'
+);
+
+-- Deleting a pending faculty profile cleans up its pending faculty_account application.
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+
+select lives_ok(
+  $$delete from public.faculty_profiles where id = '30000000-0000-4000-8000-000000000006'$$,
+  'admin can delete a pending faculty profile'
+);
+
+select is_empty(
+  $$select id from public.approval_queue_items
+    where type = 'faculty_account'
+      and status = 'pending'
+      and payload->>'email' = 'faculty.three@example.test'$$,
+  'deleting a pending faculty profile removes its pending faculty_account queue item'
+);
+
+-- Approving an orphaned faculty_account application (submitted_by is null) is rejected.
+reset role;
+insert into public.approval_queue_items (id, type, submitted_by, status, payload)
+values (
+  '90000000-0000-4000-8000-000000000099',
+  'faculty_account',
+  null,
+  'pending',
+  jsonb_build_object(
+    'full_name', 'Orphaned Applicant',
+    'email', 'orphaned.applicant@example.test',
+    'department_id', '10000000-0000-4000-8000-000000000001'
+  )
+);
+
+set local role service_role;
+set local request.jwt.claim.sub = '';
+
+select throws_ok(
+  $$select * from public.decide_applications_transaction(
+    '30000000-0000-4000-8000-000000000004',
+    jsonb_build_object(
+      'decision', 'approve',
+      'application_ids', jsonb_build_array('90000000-0000-4000-8000-000000000099')
+    )
+  )$$,
+  '22023',
+  'Cannot approve a faculty account application whose faculty profile no longer exists.',
+  'approving an orphaned faculty_account application with null submitter is rejected'
+);
+
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
 
 select is_empty(
   $$select id from public.faculty_profiles where email = 'new.faculty@example.test'$$,

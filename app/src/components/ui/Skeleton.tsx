@@ -11,12 +11,8 @@ export function useMinimumLoadingDuration(
   isLoading: boolean,
   minDurationMs: number = DEFAULT_MIN_SKELETON_MS
 ): boolean {
-  const [holdLoading, setHoldLoading] = useState(
-    () => isLoading || minDurationMs > 0
-  );
-  const startTimeRef = useRef<number | null>(
-    isLoading || minDurationMs > 0 ? Date.now() : null
-  );
+  const [holdLoading, setHoldLoading] = useState(isLoading);
+  const startTimeRef = useRef<number | null>(isLoading ? Date.now() : null);
 
   useEffect(() => {
     if (minDurationMs <= 0) {

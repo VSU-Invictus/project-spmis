@@ -4,11 +4,13 @@ let localMocksReady: Promise<void> | undefined;
 
 const approvalQueuePath = '/rest/v1/approval_queue_items';
 const approvalDecisionPath = '/functions/v1/approvals';
+const departmentsPath = '/rest/v1/departments';
 const rosterPaths = new Set([
   '/rest/v1/rpc/search_students',
   '/rest/v1/rpc/get_student_by_id',
   '/rest/v1/student_profiles',
   '/rest/v1/faculty_profiles',
+  departmentsPath,
   approvalQueuePath,
   approvalDecisionPath,
 ]);
@@ -18,6 +20,7 @@ const reviewExactPaths = new Set([
   '/rest/v1/rpc/suggest_review_tags',
   '/rest/v1/programs',
   '/functions/v1/reviews',
+  '/functions/v1/chat',
 ]);
 
 export function isReviewMockPath(pathname: string): boolean {
@@ -92,7 +95,8 @@ export async function localMockHandlers(apiOrigin: string) {
     auditLogHandler(apiOrigin),
     http.all(
       async ({ request }) =>
-        !(await isRosterMockRequest(request, apiOrigin)) && !isReviewMockRequest(request, apiOrigin),
+        !(await isRosterMockRequest(request, apiOrigin)) &&
+        !isReviewMockRequest(request, apiOrigin),
       () => passthrough(),
     ),
     ...rosterMatched,

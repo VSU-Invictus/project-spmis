@@ -10,6 +10,7 @@ import {
   supabase,
 } from '../../lib/supabase';
 import { FooterNav } from '../../components/navigation/FooterNav';
+import { AuthThemeToggle } from './AuthThemeToggle';
 import logo from '../../../../mockup/assets/icons/SPMIS.png';
 import lightLogo from './assets/SPMIS_LM.png';
 
@@ -183,15 +184,15 @@ export default function SignInPage() {
 
   async function cancelRecoveryMode() {
     clearPasswordRecoveryPending();
+    if (supabase && hasSession) {
+      await supabase.auth.signOut();
+    }
+    setHasSession(false);
     setIsRecoveryMode(false);
     setNewPassword('');
     setConfirmPassword('');
     setFieldErrors({});
     setError('');
-    if (supabase && hasSession) {
-      await supabase.auth.signOut();
-      setHasSession(false);
-    }
     if (searchParams.has('mode')) {
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('mode');
@@ -248,6 +249,7 @@ export default function SignInPage() {
 
   return (
     <main className="signin-page auth-bg-grid">
+      <AuthThemeToggle />
       <div className="signin-layout">
         <section className="signin-brand" aria-label="About SPMIS">
           <img className="signin-logo" src={logo} alt="SPMIS — Student Profiling Management Information System" />
@@ -304,7 +306,9 @@ export default function SignInPage() {
               </form>
             </div>
           )}
-          <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          {!isRecoveryMode && (
+            <div className="signin-signup"><Link to="/signup" viewTransition>New here? Sign Up <span aria-hidden="true">→</span></Link></div>
+          )}
         </section>
       </div>
       <FooterNav className="signin-legal" />

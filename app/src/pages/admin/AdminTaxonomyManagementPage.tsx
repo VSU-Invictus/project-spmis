@@ -12,7 +12,7 @@ import {
   useCreateProgram, useUpdateProgram, useDeleteProgram,
   type Department,
 } from '../../hooks';
-import { ApiRequestError } from '../../lib/api';
+import { ApiRequestError, formatReferencedEntityDeleteError } from '../../lib/api';
 import { confirmsMutation } from '../../lib/api/confirmMutation';
 import { taxonomyProposalSchema, createTaxonomyProposalEditSchema, type TaxonomyProposalFormValues } from '../../lib/validation/taxonomyProposal';
 import './AdminTaxonomyManagementPage.css';
@@ -72,7 +72,7 @@ function TaxonomyDialog({ mode, selection, onClose, onSaved }: {
         if (pending) return;
         setRequestError(null);
         try { await remove.mutateAsync(selection.record.id); saved('Removed'); }
-        catch (error) { setRequestError(error instanceof Error ? error : new Error('Unable to remove record.')); }
+        catch (error) { setRequestError(formatReferencedEntityDeleteError(error, label)); }
       }} />;
   }
   const editing = selection.action === 'edit';
@@ -138,7 +138,7 @@ function TaxonomyManagement({ mode, profileId }: { mode: Mode; profileId: string
       </div>
       {list.isError ? <><ErrorNotice error={list.error} /><Button variant="outline" onClick={() => void list.refetch()}>Retry</Button></> :
         <DataTable key={`${mode}:${search}:${status}`} layoutMode="flex" data={records} getRowId={record => record.id}
-          ariaLabel={title} isLoading={list.isPending || list.isFetching} emptyTitle={search || status !== 'all' ? `No matching ${mode}` : `No ${mode} yet`}
+          ariaLabel={title} isLoading={list.isPending && list.data === undefined} emptyTitle={search || status !== 'all' ? `No matching ${mode}` : `No ${mode} yet`}
           emptyDescription={search || status !== 'all' ? 'Try adjusting your search or filters.' : `${label} records will appear here when they are added.`}
           columns={[
             { key: 'name', label, colClass: 'col-taxonomy' },

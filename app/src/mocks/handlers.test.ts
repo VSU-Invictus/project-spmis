@@ -16,7 +16,7 @@ describe('contract MSW handlers', () => {
 
   it.each([
     { endpoint: 'rpc/search_students', total: 2, firstId: '27b5cc8d-1679-4e44-9e42-7b4cac5ae119', lastId: studentId },
-    { endpoint: 'faculty_profiles', total: 3, firstId: '98b5fca9-0d8c-4c0a-a10a-7aa10b9bb3a1', lastId: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7' },
+    { endpoint: 'faculty_profiles', total: 4, firstId: '98b5fca9-0d8c-4c0a-a10a-7aa10b9bb3a1', lastId: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7' },
   ])('returns stable pages and exact totals for $endpoint', async ({ endpoint, total, firstId, lastId }) => {
     const url = `${BASE}/rest/v1/${endpoint}`;
     const headers = { Prefer: 'count=exact' };
@@ -68,8 +68,21 @@ describe('contract MSW handlers', () => {
     const response = await fetch(url, { headers: { Prefer: 'count=exact' } });
 
     expect(response.status).toBe(206);
-    expect(response.headers.get('Content-Range')).toBe('0-0/2');
+    expect(response.headers.get('Content-Range')).toBe('0-0/3');
     expect(await response.json()).toMatchObject([{ full_name: 'Alex Reyes' }]);
+  });
+
+  it('filters pending faculty out of the roster and counts only remaining profiles', async () => {
+    const response = await fetch(`${BASE}/rest/v1/faculty_profiles?status=neq.pending`, {
+      headers: { Prefer: 'count=exact' },
+    });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Range')).toBe('0-2/3');
+    const profiles = await response.json() as Array<{ id: string; status: string }>;
+    expect(profiles).toHaveLength(3);
+    expect(profiles.every((profile) => profile.status !== 'pending')).toBe(true);
+    expect(profiles.map((profile) => profile.id)).toContain('a4f6d2fb-1536-4d80-8599-337eaa8ec3ab');
   });
 
   it('updates the exact Student roster count after deleting an existing fixture record', async () => {
@@ -496,5 +509,103 @@ describe('contract MSW handlers', () => {
         submitted_by: 'e48adc9e-1b79-4b92-9848-aa12b25d63d7',
       },
     ]);
+  });
+
+  it('matches chat review tags on word boundaries and ignores empty tags', async () => {
+    const createReviewResponse = await fetch(`${BASE}/functions/v1/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_id: studentId,
+        body_document: {
+          blocks: [{ type: 'paragraph', content: [{ text: 'Built strong AI prototypes.' }] }],
+        },
+        tags: ['ai', ''],
+      }),
+    });
+    expect(createReviewResponse.status).toBe(201);
+
+    const substringPrompt = await fetch(`${BASE}/functions/v1/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Can they maintain legacy code?' }),
+    });
+    expect(substringPrompt.status).toBe(200);
+    expect(await substringPrompt.json()).toEqual({
+      message: 'No matching active review evidence was found.',
+    });
+
+    const exactTagPrompt = await fetch(`${BASE}/functions/v1/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Who has AI experience?' }),
+    });
+    expect(exactTagPrompt.status).toBe(200);
+    const exactBody = (await exactTagPrompt.json()) as { message: string };
+    expect(exactBody.message).toContain('Built strong AI prototypes.');
+  });
+
+  it('records create, update, and delete admin audit entries with mock session actor and full student names', async () => {
+    const createStudent = await fetch(`${BASE}/rest/v1/student_profiles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_id_number: '27-9-99991',
+        first_name: 'QA',
+        middle_name: null,
+        last_name: 'Student',
+        program_id: '8ef76d5f-e6b2-49aa-a627-171dee1b8b65',
+      }),
+    });
+    expect(createStudent.status).toBe(201);
+    const [createdStudent] = await createStudent.json();
+
+    const updateStudent = await fetch(`${BASE}/rest/v1/student_profiles?id=eq.${createdStudent.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ last_name: 'Updated' }),
+    });
+    expect(updateStudent.status).toBe(200);
+
+    const deleteStudent = await fetch(`${BASE}/rest/v1/student_profiles?id=eq.${createdStudent.id}`, {
+      method: 'DELETE',
+    });
+    expect(deleteStudent.status).toBe(204);
+
+    const auditResponse = await fetch(`${BASE}/rest/v1/audit_log_entries`);
+    expect(auditResponse.status).toBe(200);
+    const entries = (await auditResponse.json()) as Array<{
+      actor_id: string;
+      action: string;
+      entity_type: string;
+      entity_id: string;
+      metadata: { name?: string };
+    }>;
+
+    expect(entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+          action: 'student.created',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Student' },
+        }),
+        expect.objectContaining({
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+          action: 'student.updated',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Updated' },
+        }),
+        expect.objectContaining({
+          actor_id: 'b6f6d2fb-1536-4d80-8599-337eaa8ec3ab',
+          action: 'student.deleted',
+          entity_type: 'student',
+          entity_id: createdStudent.id,
+          metadata: { name: 'QA Updated' },
+        }),
+      ]),
+    );
   });
 });

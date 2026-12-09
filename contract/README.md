@@ -4,12 +4,12 @@
 
 ## Contract Freeze & Versioning (`v1.0.0` → `v1.1.0` → `v2.0.0`)
 
-- **Status:** Originally **FROZEN** at `v1.0.0` (tagged as `contract-v1.0.0`, effective **2026-10-30**, 27 operations), and extended additively in **`v1.1.0`** (30 operations) to add Admin direct student deletion (`deleteStudent`) and Admin direct faculty creation/deletion (`createFacultyByAdmin`, `deleteFaculty`).
-- **Purpose:** Locks the curated request/response boundary so **Milestone 3 (Backend — DB, RLS & Edge Functions)** and **Milestone 4 (Frontend — React SPA on Mock)** can proceed in parallel without blocking or surprising each other.
-- **Issue #213 proposal (`v2.0.0`):** Adds `listFacultyOnboardingDepartments`, `completeFacultyOnboarding`, and `inviteFaculty`. Direct profile insertion now links existing Auth identities only; it no longer provisions missing accounts. This breaking provisioning change requires Frontend Lead, Backend Lead, and PM review before merge.
+- **Status:** Originally **FROZEN** at `v1.0.0` (tagged as `contract-v1.0.0`, effective **2026-10-30**, 27 operations), extended additively in **`v1.1.0`** (30 operations) for Admin direct student/faculty CRUD (`deleteStudent`, `createFacultyByAdmin`, `deleteFaculty`), and updated to **`v2.0.0`** (33 operations, merged into `dev`) for Issue `#213` supported faculty onboarding/invitations (`listFacultyOnboardingDepartments`, `completeFacultyOnboarding`, `inviteFaculty`) and `#270` optional `id` query filters on `listDepartments` and `listPrograms` for targeted delete verification.
+- **Purpose:** Locks the curated request/response boundary across **Milestone 3 (Backend)**, **Milestone 4 (Frontend)**, and **Milestone 5 (Integration, Deployment & QA)**.
+- **Contract `v2.0.0` breaking provisioning change (`#213`):** Direct profile insertion (`createFacultyByAdmin`) now links existing Auth identities only and no longer provisions missing `auth.users` rows. New faculty accounts use `completeFacultyOnboarding` (verified Google OAuth self-registration) or `inviteFaculty` (Admin invitation via `auth.admin.inviteUserByEmail`), both creating a `pending` faculty profile and approval queue item.
 - **Change Control Policy:**
   1. Neither Frontend nor Backend may unilaterally add, rename, or remove endpoints, parameters, or schema fields.
-  2. Any required contract change after the freeze must be proposed in a dedicated PR editing `contract/openapi.yaml`, regenerating `contract/generated/schema.d.ts` (`npm --prefix app run contract:gen`) and `app/public/docs/index.html` (`npm --prefix app run contract:docs`), and updating `docs/contract-decisions.md`.
+  2. Any required contract change after the freeze must be proposed in a dedicated PR editing `contract/openapi.yaml`, regenerating `contract/generated/schema.d.ts` (`npm --prefix app run contract:gen`) and `app/server/redoc-spec.html` (`npm --prefix app run contract:docs`), and updating `docs/contract-decisions.md`.
   3. Breaking contract changes must use the `feat(contract)!:` or `contract!:` conventional commit prefix, bump `info.version` in `contract/openapi.yaml`, and receive explicit review approval from **both** Frontend and Backend leads plus the Project Manager before merging.
 
 ---
@@ -21,7 +21,7 @@ This contract covers 33 curated PostgREST, RPC, and Edge Function operations:
 - **Profiles & Auth:** `getOwnProfile`, `updateOwnProfile`, `listFaculty`, `createFacultyByAdmin`, `updateFacultyByAdmin`, `deleteFaculty`
 - **Student Directory & Search:** `searchStudents`, `getStudentById`, `createStudentDirect`, `updateStudent`, `deleteStudent`
 - **Academic Taxonomy:** `listDepartments`, `createDepartment`, `updateDepartment`, `deleteDepartment`, `listPrograms`, `createProgram`, `updateProgram`, `deleteProgram`
-- **Reviews, Tags & History:** `listStudentReviews`, `createReview`, `updateReview`, `setReviewStatus`, `listReviewRevisions`, `listTags`, `suggestReviewTags`
+- **Reviews, Tags & History:** `listStudentReviews`, `createReview`, `updateReview`, `setReviewStatus`, `listReviewRevisions`, `listTags`
 - **Approval Queues:** `listApprovalQueueItems`, `submitApplication`, `decideApplications`
 - **AI Chat Assistant & Audit:** `askChatbot`, `listAuditLogs`
 
@@ -43,7 +43,7 @@ npm --prefix app run mock:server
 
 - **Pinned Tooling:** `@redocly/cli` (`2.71.0`), `openapi-typescript` (`7.13.0`), and `@stoplight/prism-cli` (`5.16.0`) are pinned in `app/package.json`.
 - **Type Generation (`contract:gen` & `contract:check`):** Uses `--default-non-nullable=false` so schema defaults do not turn optional request fields (such as rich-text `bold`/`italic` and chat `history`) into required TypeScript properties. `contract:check` lints the spec and regenerates types in a temporary directory to fail CI if `contract/generated/schema.d.ts` is stale.
-- **Redoc Documentation (`contract:docs`):** Writes the static Redoc bundle to `app/public/docs/index.html`, served in-app at `/docs` (guarded by Supabase session authentication outside development, redirecting unauthenticated users to `/signin`) and uploaded as a CI build artifact.
+- **Redoc Documentation (`contract:docs`):** Writes the static Redoc bundle to `app/server/redoc-spec.html` (outside both `app/public/` and `app/src/`), served exclusively through the authenticated `/api/docs` Vercel Serverless Function (`app/api/docs.ts`, which verifies the caller's Supabase JWT against `/auth/v1/user`) and rendered into `<iframe srcDoc>` by `/docs`. Also uploaded as a CI build artifact.
 - **Lint Ignore Rules (`.redocly.lint-ignore.yaml`):** Records only the three intentional internal entity schemas required by Issue #3 (`ReviewTag`, internal `ReviewEmbedding`, and internal `ReviewAttachment`). Public review responses expose `ReviewAttachmentMetadata`, which omits internal Storage object keys.
 
 ---
@@ -59,7 +59,7 @@ Prism validates request headers and bodies before applying a response override:
 
 ## Running the API Collection (Postman / Bruno)
 
-`collection/spmis-contract.postman_collection.json` is a runnable suite for all 27 operations in `openapi.yaml`, so any developer or instructor can execute the contract against Prism without copying curl commands. Import it together with `collection/spmis-prism.postman_environment.json`, which sets `baseUrl = http://localhost:4010`, `apiKey = mock-anon-key` and `accessToken = mock-dev-token`.
+`collection/spmis-contract.postman_collection.json` is a runnable suite covering the original 27 `v1.0.0` operations in `openapi.yaml`, so any developer or instructor can execute the baseline contract against Prism without copying curl commands. Import it together with `collection/spmis-prism.postman_environment.json`, which sets `baseUrl = http://localhost:4010`, `apiKey = mock-anon-key` and `accessToken = mock-dev-token`. *(The `v1.1.0`/`v2.0.0` Admin CRUD and faculty onboarding/invitation endpoints are additionally covered by Vitest/MSW, Deno unit tests, pgTAP suites, and `supabase/tests/integration/faculty-invitations.mjs`.)*
 
 ### 1. Start the mock server
 
