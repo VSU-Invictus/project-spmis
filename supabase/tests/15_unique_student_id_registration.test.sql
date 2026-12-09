@@ -53,7 +53,10 @@ select lives_ok(
 -- 6. Rejecting a pending application frees its student_id_number for re-submission
 reset role;
 update public.approval_queue_items
-  set status = 'rejected', decided_at = now(), decision_reason = 'Needs correction'
+  set status = 'rejected',
+      decided_by = '30000000-0000-4000-8000-000000000004',
+      decided_at = now(),
+      decision_reason = 'Needs correction'
   where type = 'student_registration'
     and status = 'pending'
     and lower(btrim(payload->>'student_id_number')) = 'test-unique-999';
