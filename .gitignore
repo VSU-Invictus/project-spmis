@@ -1,6 +1,11 @@
-tatus
 node_modules/
 dist/
+/contract/dist/
 .env*
+!.env.example
+/app/env
+/app/env.download
 *.tsbuildinfo
 .vite/
+playwright-report/
+test-results/
