@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(6);
+select plan(11);
 
 -- 1. Admin direct create rejects case/whitespace variants of an existing student_id_number
 set local role authenticated;
@@ -67,6 +67,79 @@ select lives_ok(
   $$insert into public.approval_queue_items (type, payload)
     values ('student_registration', '{"student_id_number":"TEST-UNIQUE-999","first_name":"Fresh","last_name":"Applicant","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
   'rejected student_registration frees student_id_number for re-submission'
+);
+
+-- 10. Pending registration insert acquires the shared transaction-scoped advisory lock
+reset role;
+select is(
+  (select count(*) from pg_catalog.pg_locks
+   where locktype = 'advisory'
+     and pid = pg_catalog.pg_backend_pid()
+     and classid = (pg_catalog.hashtext('spmis_student_id_number') & 2147483647)::oid
+     and objid = (pg_catalog.hashtext('test-unique-999') & 2147483647)::oid
+     and granted),
+  1::bigint,
+  'pending student_registration acquires the shared student_id advisory xact lock'
+);
+
+-- 7. Admin direct create cannot insert a student_id_number that matches a pending student_registration
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+select throws_ok(
+  $$insert into public.student_profiles (student_id_number, first_name, last_name, program_id)
+    values (' test-003 ', 'Conflict', 'Pending', '20000000-0000-4000-8000-000000000001')$$,
+  '23505',
+  'A pending registration application for this Student ID already exists.',
+  'admin cannot directly create a student whose student_id_number matches a pending student_registration'
+);
+
+-- 8. Admin direct update cannot change a student_id_number to match a pending student_registration
+select throws_ok(
+  $$update public.student_profiles
+    set student_id_number = 'test-003'
+    where id = '40000000-0000-4000-8000-000000000002'$$,
+  '23505',
+  'A pending registration application for this Student ID already exists.',
+  'admin cannot update a student_id_number to match a pending student_registration'
+);
+
+-- 9. Approving a pending student_registration via decide_applications_transaction still succeeds
+reset role;
+set local request.jwt.claim.sub = '';
+set local role service_role;
+select lives_ok(
+  $$select * from public.decide_applications_transaction(
+      '30000000-0000-4000-8000-000000000004',
+      jsonb_build_object(
+        'application_ids',
+        jsonb_build_array((
+          select id::text from public.approval_queue_items
+          where type = 'student_registration'
+            and status = 'pending'
+            and lower(btrim(payload->>'student_id_number')) = 'test-003'
+          limit 1
+        )),
+        'decision', 'approve'
+      )
+    )$$,
+  'approving a pending student_registration succeeds cleanly without tripping the reverse trigger'
+);
+
+-- 11. Roster insert acquires the exact same shared advisory lock key
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000004';
+insert into public.student_profiles (student_id_number, first_name, last_name, program_id)
+  values ('TEST-LOCK-888', 'Lock', 'Check', '20000000-0000-4000-8000-000000000001');
+reset role;
+select is(
+  (select count(*) from pg_catalog.pg_locks
+   where locktype = 'advisory'
+     and pid = pg_catalog.pg_backend_pid()
+     and classid = (pg_catalog.hashtext('spmis_student_id_number') & 2147483647)::oid
+     and objid = (pg_catalog.hashtext('test-lock-888') & 2147483647)::oid
+     and granted),
+  1::bigint,
+  'student_profiles insert acquires the same shared student_id advisory xact lock'
 );
 
 select * from finish();

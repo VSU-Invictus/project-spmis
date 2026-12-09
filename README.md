@@ -740,9 +740,9 @@ Feature and QA PRs during milestone development target the milestone branch, not
 | Promotion | Required review and validation |
 |---|---|
 | Feature → Milestone | Team review and standard checks; Sir Kyle/Sir Bars review is not required. |
-| Milestone → `dev` | Requestor + Sir Bars. |
-| `dev` → `staging` | Team review + manual and automated checks. |
-| `staging` → `main` | Team + Sir Kyle + Sir Bars + UAT. |
+| Milestone → `dev` | Requestor + Sir Bars (M5 Integration & Deployment is the final milestone). |
+| `dev` → `staging` | Team review, manual validation, CI (including E2E), and deploy checks; Sir Kyle/Sir Bars review is not required. |
+| `staging` → `main` | Team review, UAT, and project release gate; Sir Kyle/Sir Bars review is not required (post-M5 promotion policy). |
 
 Do not promote a branch with failing checks or missing required approvals. If validation or UAT fails, document the failure on the PR and open a fix branch from the affected branch.
 
@@ -841,7 +841,7 @@ Consolidated from flagged items across the document — resolve before or during
 3. **AI chatbot rate-limiting thresholds** (Assumption 24) — no concrete numeric limits are set; needs real pilot usage data or an explicit policy decision before launch.
 4. **Notification mechanism** (Assumption 23) — confirm in-app-only notifications are acceptable for v1, or prioritize selecting an email provider sooner.
 5. **Performance targets** (§10) — confirm the stated soft targets are acceptable, or commission load testing ahead of a larger rollout.
-6. **Data Privacy Act (RA 10173) compliance review** (§15.9) — required before any deployment involving real student data; not yet conducted.
+6. **Data Privacy Act (RA 10173) compliance review** (§14.9) — required strictly before onboarding **real** student data; not yet conducted (current v1.0.0 release operates exclusively on synthetic test data with zero real student PII).
 7. **De-identification limitation** (§9, point 6) — indirect identifying context (nicknames, physical descriptions, named third parties) is not caught by substring substitution; monitor whether this proves sufficient in practice or needs a stronger mitigation.
 8. **PostgREST drift-check strictness** (§9) — the CI comparison between `contract/openapi.yaml` and the live auto-generated PostgREST description needs a decided policy on additive changes: a new column is harmless to the frontend but is still drift. Confirm whether the check fails on any difference or only on ones affecting documented operations.
 9. **Contract review in a small group** (§13) — the both-sides-approval rule for contract changes assumes the group is large enough that the frontend and backend halves are different people. Confirm how it degrades for a two-person group, where one member may own both sides and the rule becomes self-approval.
