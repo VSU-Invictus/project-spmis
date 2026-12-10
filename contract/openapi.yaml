@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SPMIS API
-  version: 2.0.0
+  version: 2.1.0
   description: >-
     Contract-first API for the Student Profiling Management Information System. This curated
     contract documents only the operations available to the frontend. Originally frozen at v1.0.0
@@ -10,6 +10,9 @@ info:
     (`createFacultyByAdmin`, `deleteFaculty`).
     Version 2.0.0 adds onboarding and invitations (33 operations). Direct faculty profile insertion
     links existing Auth identities only; missing identities must use inviteFaculty first.
+    Version 2.1.0 additively extends `searchStudents` (`has_active_reviews`), multi-word
+    comma-separated `NormalizedTag` values, and `listFaculty` query filters (`status=neq.pending`
+    and `id=in.(...)`).
     Proposed backend views and functions are described before implementation; scope decisions are
     recorded in docs/contract-decisions.md. Data API calls require a public project apikey and the
     caller JWT. OAuth and refresh use Supabase Auth through its SDK. An RLS-filtered read or update
