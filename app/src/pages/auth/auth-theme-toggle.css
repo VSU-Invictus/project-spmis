@@ -1,0 +1,19 @@
+/* Reserve space above the cards even when the viewport is short. */
+main:is(.signin-page, .verification-page):has(> button.auth-theme-toggle) {
+  padding-block-start: 60px;
+}
+
+.auth-theme-toggle {
+  position: absolute;
+  inset-block-start: 16px;
+  inset-inline-end: clamp(16px, 3vw, 24px);
+  z-index: 2;
+  min-inline-size: 8rem;
+  min-height: 36px;
+  justify-content: center;
+}
+
+.auth-theme-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
