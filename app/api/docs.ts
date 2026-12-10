@@ -1,12 +1,27 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 let cachedRedocHtml: string | null = null;
 
+function resolveRedocHtmlPath(): string {
+  const candidates = [
+    fileURLToPath(new URL('../server/redoc-spec.html', import.meta.url)),
+    join(process.cwd(), 'server', 'redoc-spec.html'),
+    join(process.cwd(), 'app', 'server', 'redoc-spec.html'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
+  throw new Error(`Redoc bundle not found in: ${candidates.join(', ')}`);
+}
+
 function readRedocHtml(): string {
   if (cachedRedocHtml === null) {
-    cachedRedocHtml = readFileSync(join(process.cwd(), 'server', 'redoc-spec.html'), 'utf8');
+    cachedRedocHtml = readFileSync(resolveRedocHtmlPath(), 'utf8');
   }
   return cachedRedocHtml;
 }
@@ -74,7 +89,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.setHeader('Cache-Control', 'private, no-store');
     res.end(html);
-  } catch {
+  } catch (error) {
+    console.error('Failed to read Redoc bundle:', error instanceof Error ? error.message : String(error));
     sendJson(res, 500, { code: 'DOCS_UNAVAILABLE', message: 'API documentation bundle is unavailable.' });
   }
 }
