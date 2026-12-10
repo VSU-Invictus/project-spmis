@@ -17,7 +17,7 @@ function ConfigurationError() {
 }
 
 const SRCDOC_HISTORY_SHIM =
-  '<script>(function(){var r=history.replaceState,p=history.pushState;history.replaceState=function(){try{return r.apply(this,arguments)}catch(e){}};history.pushState=function(){try{return p.apply(this,arguments)}catch(e){}}})();</script>';
+  '<script>(function(){var h=window.History&&window.History.prototype;if(!h)return;var r=h.replaceState,p=h.pushState;h.replaceState=function(){try{return r.apply(this,arguments)}catch(e){}};h.pushState=function(){try{return p.apply(this,arguments)}catch(e){}}})();</script>';
 
 function injectSrcDocHistoryShim(html: string): string {
   return html.includes('<head>')
