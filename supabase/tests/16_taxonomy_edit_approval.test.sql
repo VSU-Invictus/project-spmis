@@ -12,7 +12,7 @@ select lives_ok(
 );
 select lives_ok(
   $$insert into public.approval_queue_items (type, payload)
-    values ('department_proposal', '{"department_id":"10000000-0000-4000-8000-000000000002","name":"Example Mathematics"}')$$,
+    values ('department_proposal', '{"department_id":"10000000-0000-4000-8000-000000000002","name":"Example Computing Updated"}')$$,
   'faculty may submit a department edit proposal with a duplicate target name'
 );
 
@@ -51,7 +51,8 @@ select throws_ok(
       '30000000-0000-4000-8000-000000000004',
       jsonb_build_object('decision', 'approve', 'application_ids', jsonb_build_array((
         select id::text from public.approval_queue_items
-        where type = 'department_proposal' and payload->>'name' = 'Example Mathematics'
+        where type = 'department_proposal' and status = 'pending'
+          and payload->>'department_id' = '10000000-0000-4000-8000-000000000002'
         limit 1
       )))
     )$$,

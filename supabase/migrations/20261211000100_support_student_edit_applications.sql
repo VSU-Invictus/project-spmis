@@ -124,7 +124,7 @@ begin
     where type = 'student_registration'
       and status = 'pending'
       and lower(btrim(payload->>'student_id_number')) = normalized_id
-      and not (tg_op = 'UPDATE' and payload->>'student_id' = old.id::text)
+      and (tg_op <> 'UPDATE' or payload->>'student_id' is distinct from old.id::text)
   ) then
     raise exception using
       errcode = '23505',
