@@ -891,7 +891,19 @@ export interface components {
             type: "student_registration";
             payload: components["schemas"]["StudentRegistrationPayload"];
         };
-        StudentRegistrationPayload: components["schemas"]["StudentInput"];
+        StudentRegistrationPayload: {
+            /**
+             * Format: uuid
+             * @description Omit to register a new student; include a UUID to propose edits to that student.
+             */
+            student_id?: string;
+            student_id_number: string;
+            last_name: string;
+            first_name: string;
+            middle_name?: string | null;
+            /** Format: uuid */
+            program_id: string;
+        };
         ProgramProposalSubmission: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -920,7 +932,7 @@ export interface components {
             name: string;
             /**
              * Format: uuid
-             * @description Proposed support for department edit requests in README section 6. Omit for a new department; exact edit scope needs team review.
+             * @description Omit for a new department; include an approved department UUID to propose a name edit.
              */
             department_id?: string;
         };

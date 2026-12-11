@@ -16,6 +16,15 @@ function ConfigurationError() {
   );
 }
 
+const SRCDOC_HISTORY_SHIM =
+  '<script>(function(){var h=window.History&&window.History.prototype;if(!h)return;var r=h.replaceState,p=h.pushState;h.replaceState=function(){try{return r.apply(this,arguments)}catch(e){}};h.pushState=function(){try{return p.apply(this,arguments)}catch(e){}}})();</script>';
+
+function injectSrcDocHistoryShim(html: string): string {
+  return html.includes('<head>')
+    ? html.replace('<head>', `<head>${SRCDOC_HISTORY_SHIM}`)
+    : `${SRCDOC_HISTORY_SHIM}${html}`;
+}
+
 function DocsLoadError() {
   return (
     <main className="contract-auth-page" role="alert">
@@ -108,7 +117,7 @@ export default function DocsPage() {
           return;
         }
         const html = await response.text();
-        if (active) setDocHtml(html);
+        if (active) setDocHtml(injectSrcDocHistoryShim(html));
       })
       .catch(() => {
         if (active) {

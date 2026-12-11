@@ -1,7 +1,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(11);
+select plan(15);
 
 -- 1. Admin direct create rejects case/whitespace variants of an existing student_id_number
 set local role authenticated;
@@ -140,6 +140,43 @@ select is(
      and granted),
   1::bigint,
   'student_profiles insert acquires the same shared student_id advisory xact lock'
+);
+
+-- 12. An edit may retain its target student's current ID, but not another student's ID.
+set local role authenticated;
+set local request.jwt.claim.sub = '30000000-0000-4000-8000-000000000001';
+select lives_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id":"40000000-0000-4000-8000-000000000001","student_id_number":"TEST-001","first_name":"Updated","last_name":"Student","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  'student edit may retain its own student ID'
+);
+select throws_ok(
+  $$insert into public.approval_queue_items (type, payload)
+    values ('student_registration', '{"student_id":"40000000-0000-4000-8000-000000000001","student_id_number":"TEST-002","first_name":"Collision","last_name":"Student","program_id":"20000000-0000-4000-8000-000000000001"}')$$,
+  '23505', 'A student with this Student ID already exists.',
+  'student edit cannot take another student ID'
+);
+
+-- 13. Approval updates the targeted profile instead of inserting a second student.
+reset role;
+set local request.jwt.claim.sub = '';
+set local role service_role;
+select lives_ok(
+  $$select * from public.decide_applications_transaction(
+      '30000000-0000-4000-8000-000000000004',
+      jsonb_build_object('decision', 'approve', 'application_ids', jsonb_build_array((
+        select id::text from public.approval_queue_items
+        where type = 'student_registration' and status = 'pending'
+          and payload->>'student_id' = '40000000-0000-4000-8000-000000000001'
+        limit 1
+      )))
+    )$$,
+  'student edit approval updates the existing profile'
+);
+select is(
+  (select first_name || ':' || student_id_number from public.student_profiles where id = '40000000-0000-4000-8000-000000000001'),
+  'Updated:TEST-001',
+  'student edit approval preserves the ID and applies proposed profile data'
 );
 
 select * from finish();

@@ -6,6 +6,7 @@ import { useSession } from '../../context/SessionContext';
 import { useAdminQueueBrowse, useQueueFacultyReferences } from '../../hooks/useAdminQueueBrowse';
 import { useDepartmentOptions } from '../../hooks/useDepartments';
 import { useApprovedProgramOptions } from '../../hooks/usePrograms';
+import { useStudentsByIds } from '../../hooks/useStudentById';
 import { ApiRequestError } from '../../lib/api';
 import { Alert, RejectionRow, Toast, useMinimumLoadingDuration } from '../ui';
 import { useDecideApplications } from '../../hooks/useDecideApplications';
@@ -104,6 +105,10 @@ function getSearchMeta(type: QueueType) {
 }
 
 const TYPE_FILTER_CONFIG: Partial<Record<QueueType, { label: string; options: string[] }>> = {
+  student: {
+    label: 'Filter by request type',
+    options: ['Type: All', 'Addition', 'Edit Existing']
+  },
   department: {
     label: 'Filter by request type',
     options: ['Type: All', 'Addition', 'Edit Existing']
@@ -133,8 +138,17 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
   const faculty = useQueueFacultyReferences(profileId);
   const departments = useDepartmentOptions();
   const programs = useApprovedProgramOptions();
+  const studentEditIds = [...new Set((applications.data ?? []).flatMap(item =>
+    item.type === 'student_registration' && item.payload.student_id ? [item.payload.student_id] : []))];
+  const studentEditQueries = useStudentsByIds(studentEditIds, type === 'student');
   const hasPendingApplications = (applications.data?.length ?? 0) > 0;
-  const references = type === 'student' ? [programs] : type === 'faculty' ? [departments, faculty] : [faculty];
+  const references = type === 'student'
+    ? [programs, ...studentEditQueries]
+    : type === 'faculty'
+      ? [departments, faculty]
+      : type === 'department'
+        ? [departments, faculty]
+        : [programs, faculty];
   const isReferenceLoading = hasPendingApplications &&
     references.some(query => query.isPending && query.data === undefined);
   const isRefreshing = applications.isFetching ||
@@ -147,25 +161,42 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
     const date = item.created_at;
     let cells: Record<string, string>;
     switch (item.type) {
-      case 'student_registration': cells = {
-        studentId: item.payload.student_id_number,
-        name: [item.payload.first_name, item.payload.middle_name, item.payload.last_name].filter(Boolean).join(' '),
-        program: programs.data?.find(entry => entry.id === item.payload.program_id)?.name ?? (programs.isPending ? 'Loading program…' : 'Program unavailable'), date,
-      }; break;
+      case 'student_registration': {
+        const targetIndex = item.payload.student_id ? studentEditIds.indexOf(item.payload.student_id) : -1;
+        const target = targetIndex >= 0 ? studentEditQueries[targetIndex]?.data : null;
+        const proposedName = [item.payload.first_name, item.payload.middle_name, item.payload.last_name].filter(Boolean).join(' ');
+        const currentName = target ? [target.first_name, target.middle_name, target.last_name].filter(Boolean).join(' ') : '';
+        const proposedProgram = programs.data?.find(entry => entry.id === item.payload.program_id)?.name ?? (programs.isPending ? 'Loading program…' : 'Program unavailable');
+        const currentProgram = target ? programs.data?.find(entry => entry.id === target.program_id)?.name ?? 'Program unavailable' : '';
+        cells = {
+          studentId: target ? `${target.student_id_number} → ${item.payload.student_id_number}` : item.payload.student_id_number,
+          name: target ? `${currentName} → ${proposedName}` : proposedName,
+          program: target ? `${currentProgram} → ${proposedProgram}` : proposedProgram,
+          type: item.payload.student_id ? 'Edit Existing' : 'Addition',
+          date,
+        };
+        break;
+      }
       case 'faculty_account': cells = {
         name: item.payload.full_name, email: item.payload.email,
         department: item.payload.proposed_department_name ?? departments.data?.find(entry => entry.id === item.payload.department_id)?.name ?? (departments.isPending ? 'Loading department…' : 'Department unavailable'),
         role: person ? (person.role === 'admin' ? 'Admin' : 'Faculty') : faculty.isPending ? 'Loading role…' : 'Role unavailable', status: 'Pending', date,
       }; break;
-      default: cells = {
-        [item.type === 'program_proposal' ? 'program' : 'department']: item.payload.name,
+      default: {
+        const editId = ('program_id' in item.payload && item.payload.program_id) || ('department_id' in item.payload && item.payload.department_id);
+        const existingName = item.type === 'program_proposal'
+          ? programs.data?.find(entry => entry.id === editId)?.name
+          : departments.data?.find(entry => entry.id === editId)?.name;
+        cells = {
+        [item.type === 'program_proposal' ? 'program' : 'department']: existingName ? `${existingName} → ${item.payload.name}` : item.payload.name,
         proposedBy: person?.full_name ?? (faculty.isPending ? 'Loading submitter…' : 'Submitter unavailable'),
-        type: ('program_id' in item.payload && item.payload.program_id) || ('department_id' in item.payload && item.payload.department_id) ? 'Edit Existing' : 'Addition', date,
+        type: editId ? 'Edit Existing' : 'Addition', date,
       };
+      }
     }
     return { id: item.id, status: 'Pending', cells };
-  }), [applications.data, faculty.data, departments.data, programs.data, faculty.isPending, departments.isPending, programs.isPending]);
-  const referenceError = faculty.error ?? departments.error ?? programs.error;
+  }), [applications.data, faculty.data, departments.data, programs.data, faculty.isPending, departments.isPending, programs.isPending, studentEditIds, studentEditQueries]);
+  const referenceError = faculty.error ?? departments.error ?? programs.error ?? studentEditQueries.find(query => query.error)?.error;
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('Type: All');
   const [sortOrder, setSortOrder] = useState<'Oldest' | 'Newest'>('Oldest');
