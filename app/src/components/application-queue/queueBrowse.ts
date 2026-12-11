@@ -20,6 +20,7 @@ export const QUEUE_COLUMNS: Record<QueueType, QueueColumn[]> = {
     { key: 'studentId', label: 'Student ID', colClass: 'col-id' },
     { key: 'name', label: 'Name', colClass: 'col-name' },
     { key: 'program', label: 'Program', colClass: 'col-program' },
+    { key: 'type', label: 'Request Type', colClass: 'col-type', align: 'center' },
     { key: 'date', label: 'Applied Date', colClass: 'col-date' }
   ],
   department: [

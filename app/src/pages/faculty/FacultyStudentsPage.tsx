@@ -23,7 +23,7 @@ import { useApprovedDepartmentOptions } from '../../hooks/useDepartments';
 import { useStudentSearchPage, type StudentSearchResult } from '../../hooks/useSearchStudents';
 import { useStudentReviews } from '../../hooks/useStudentReviews';
 import { useTags } from '../../hooks/useTags';
-import { FacultyStudentRegistration } from './FacultyStudentRegistration';
+import { FacultyStudentEditApplication, FacultyStudentRegistration } from './FacultyStudentRegistration';
 import './FacultyStudentsPage.css';
 
 export function formatShortProgramName(program?: string | null): string {
@@ -57,6 +57,8 @@ export function FacultyStudentsPage() {
   const [selectedOwner, setSelectedOwner] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
+  const [editingStudent, setEditingStudent] = useState<StudentSearchResult | null>(null);
+  const [editToast, setEditToast] = useState('');
 
   const { data: departments, isPending: isDepartmentsPending } = useApprovedDepartmentOptions({
     enabled: Boolean(isActiveFaculty),
@@ -421,12 +423,15 @@ export function FacultyStudentsPage() {
                               )}
                             </TableCell>
                             <TableCell>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                              <Button variant="outline" onClick={() => setEditingStudent(student)}>Apply to edit</Button>
                               <Link
                                 to={`/faculty/students/${student.id}/new-review`}
                                 className="ui-link-neutral"
                               >
                                 Write review <span className="arrow">&rarr;</span>
                               </Link>
+                              </div>
                             </TableCell>
                           </TableRow>
                         );
@@ -451,6 +456,12 @@ export function FacultyStudentsPage() {
           }}
           onPageChange={(newPage) => setPage(newPage)}
         />
+        {editingStudent && <FacultyStudentEditApplication student={editingStudent} onClose={() => setEditingStudent(null)} onSubmitted={() => {
+          setEditingStudent(null);
+          setEditToast('Student edit proposal submitted! Awaiting administrator approval.');
+          window.setTimeout(() => setEditToast(''), 3000);
+        }} />}
+        {editToast && <div role="status" className="toast show">{editToast}</div>}
       </div>
     </AppShell>
   );
