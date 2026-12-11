@@ -54,8 +54,9 @@ Student-registration, program-proposal, and department-proposal submissions have
 
 Queue responses are also discriminated by application type, including faculty
 account payloads. Existing program/department edit IDs must be omitted for new
-proposals, rather than set to null. Department edit support follows README §6 but
-needs confirmation because the sitemap only mentions adding departments.
+proposals, rather than set to null. OpenAPI `v2.2.0` (#353) finalized department
+edit proposals using `department_id` and added optional `student_id` to support
+faculty student profile edit applications.
 
 ### Safe review read shape
 

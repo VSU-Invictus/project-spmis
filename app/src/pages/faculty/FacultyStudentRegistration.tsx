@@ -7,10 +7,11 @@ import { Button, FacultyProposalDialog, Input, Select, Toast } from '../../compo
 import { useSession } from '../../context/SessionContext';
 import { useApprovedProgramOptions, useSubmitApplication } from '../../hooks';
 import { studentSchema } from '../../lib/validation/student';
+import type { StudentSearchResult } from '../../hooks/useSearchStudents';
 import { ApiRequestError, formatDuplicateStudentIdError } from '../../lib/api';
 import './FacultyStudentRegistration.css';
 
-function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSubmitted: () => void }) {
+function RegistrationForm({ onClose, onSubmitted, student }: { onClose: () => void; onSubmitted: () => void; student?: StudentSearchResult }) {
   const { role, status, loading } = useSession();
   const programs = useApprovedProgramOptions();
   const submission = useSubmitApplication();
@@ -18,7 +19,7 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
   const [requestError, setRequestError] = useState<Error | null>(null);
   const form = useForm<z.input<typeof studentSchema>, unknown, z.output<typeof studentSchema>>({
     resolver: zodResolver(studentSchema),
-    defaultValues: { student_id_number: '', first_name: '', last_name: '', middle_name: '', program_id: '' },
+    defaultValues: { student_id_number: student?.student_id_number ?? '', first_name: student?.first_name ?? '', last_name: student?.last_name ?? '', middle_name: student?.middle_name ?? '', program_id: student?.program_id ?? '' },
   });
   const choices = (programs.data ?? []).filter(program => program.status === 'approved');
   const pending = form.formState.isSubmitting || submission.isPending;
@@ -31,9 +32,14 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
       form.setError('program_id', { message: 'Choose an approved program.' });
       return;
     }
+    if (student && [values.student_id_number, values.first_name, values.last_name, values.middle_name ?? '', values.program_id]
+      .every((value, index) => value.trim() === [student.student_id_number, student.first_name, student.last_name, student.middle_name ?? '', student.program_id][index])) {
+      form.setError('root', { message: 'Change at least one field before submitting an edit proposal.' });
+      return;
+    }
     submitting.current = true;
     try {
-      const applications = await submission.mutateAsync({ type: 'student_registration', payload: values });
+      const applications = await submission.mutateAsync({ type: 'student_registration', payload: { ...values, ...(student ? { student_id: student.id } : {}) } });
       if (!applications.some(application => application.type === 'student_registration' && application.status === 'pending')) {
         throw new Error('The server did not return a pending registration. Check your applications before trying again.');
       }
@@ -45,14 +51,14 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
   });
   const errors = form.formState.errors;
   return <FacultyProposalDialog open onClose={close} id="register-student-modal" className="register-modal"
-    title="Register a student" subtitle="Apply to add a new student to the independent SPMIS roster.">
-    <div className="ui-alert ui-alert--warning" role="region" aria-label="Registration Verification Notice">
+    title={student ? 'Apply to edit student' : 'Register a student'} subtitle={student ? 'Propose profile changes for administrator approval.' : 'Apply to add a new student to the independent SPMIS roster.'}>
+    {!student && <div className="ui-alert ui-alert--warning" role="region" aria-label="Registration Verification Notice">
       <svg className="ui-alert-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
         <line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" />
       </svg>
       <div className="ui-alert-content"><span className="ui-alert-desc">Registration requires physical verification by an administrator outside the system. Your application stays pending until the admin approves it.</span></div>
-    </div>
+    </div>}
     <form id="registration-form" className="modal-form" noValidate onSubmit={submit} aria-busy={pending}>
       <Input id="student-id" label="Student ID number" aria-required="true" maxLength={40} placeholder="e.g. 24-1-00006" autoComplete="off"
         disabled={pending} {...form.register('student_id_number')} error={errors.student_id_number?.message} autoFocus />
@@ -81,6 +87,7 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
           <p className="ui-form-error" role="status">No approved programs are available. A program must be approved before you can submit this registration.</p>}
       </div>
       <p className="ui-form-error" id="registration-status" role="status" aria-live="polite">
+        {errors.root?.message}{' '}
         {requestError?.message} {requestError instanceof ApiRequestError && requestError.hint}
       </p>
       <div className="modal-actions">
@@ -89,6 +96,14 @@ function RegistrationForm({ onClose, onSubmitted }: { onClose: () => void; onSub
       </div>
     </form>
   </FacultyProposalDialog>;
+}
+
+export function FacultyStudentEditApplication({ student, onClose, onSubmitted }: {
+  student: StudentSearchResult; onClose: () => void; onSubmitted: () => void;
+}) {
+  const { role, status, loading } = useSession();
+  if (loading || role !== 'faculty' || status !== 'active') return null;
+  return <RegistrationForm student={student} onClose={onClose} onSubmitted={onSubmitted} />;
 }
 
 /** Canonical M1 entry point: the Students page with ?register=true. */

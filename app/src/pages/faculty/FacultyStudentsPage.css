@@ -256,6 +256,35 @@
   white-space: nowrap !important;
 }
 
+#roster-results .faculty-student-edit-button {
+  min-width: 0 !important;
+  padding: 4px 7px !important;
+  font-size: 11px !important;
+  line-height: 16px !important;
+}
+
+/* Keep the roster readable beside the fixed faculty sidebar on smaller screens. */
+@media (max-width: 1100px) {
+  #roster-results .table-container,
+  #roster-results .ui-table-wrap {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #roster-results .table-scroll {
+    overflow-x: auto !important;
+  }
+
+  #roster-results table,
+  #roster-results .ui-table {
+    min-width: 840px !important;
+  }
+
+  #roster-results .ui-table-wrap .ui-tags-cluster {
+    flex-wrap: wrap !important;
+  }
+}
+
 /* Colored Tag Pills inside #roster-results (matching .table-wrap .ui-tags-cluster) */
 #roster-results .ui-tags-cluster {
   display: flex !important;

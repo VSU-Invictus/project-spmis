@@ -20,8 +20,6 @@ function ProposalForm({ mode, record, onClose, onSubmitted }: {
 }) {
   const { role, status, loading } = useSession();
   const label = mode === 'departments' ? 'department' : 'program';
-  // The frozen contract explicitly leaves department edit scope under team review.
-  const unavailable = mode === 'departments' && Boolean(record);
   const submission = useSubmitApplication();
   const submitting = useRef(false);
   const [error, setError] = useState<Error | null>(null);
@@ -29,12 +27,12 @@ function ProposalForm({ mode, record, onClose, onSubmitted }: {
     resolver: zodResolver(record ? createTaxonomyProposalEditSchema(record.name) : taxonomyProposalSchema),
     defaultValues: mode === 'programs'
       ? { type: 'program_proposal', payload: { name: record?.name ?? '', ...(record ? { program_id: record.id } : {}) } }
-      : { type: 'department_proposal', payload: { name: record?.name ?? '' } },
+      : { type: 'department_proposal', payload: { name: record?.name ?? '', ...(record ? { department_id: record.id } : {}) } },
   });
   const pending = form.formState.isSubmitting || submission.isPending;
   const close = () => { if (!submitting.current) onClose(); };
   const submit = form.handleSubmit(async values => {
-    if (unavailable || submitting.current || loading || role !== 'faculty' || status !== 'active') return;
+    if (submitting.current || loading || role !== 'faculty' || status !== 'active') return;
     submitting.current = true;
     setError(null);
     try {
@@ -52,12 +50,11 @@ function ProposalForm({ mode, record, onClose, onSubmitted }: {
     <form className="modal-form" noValidate onSubmit={submit} aria-busy={pending}>
       <Input id="entity-name" label="Proposed name" aria-required="true" autoFocus autoComplete="off"
         placeholder={`e.g. ${mode === 'departments' ? 'Department of Computer Science' : 'BS Data Science'}`}
-        disabled={pending || unavailable} {...form.register('payload.name')} error={form.formState.errors.payload?.name?.message} />
-      {unavailable && <p className="ui-form-error" role="status">Department edit proposals are currently unavailable because their scope in the API contract is unresolved. No changes will be submitted.</p>}
+        disabled={pending} {...form.register('payload.name')} error={form.formState.errors.payload?.name?.message} />
       {error && <p className="ui-form-error" role="alert">{error.message} {error instanceof ApiRequestError && error.hint}</p>}
       <div className="modal-actions">
         <Button variant="outline" disabled={pending} onClick={close}>Cancel</Button>
-        <Button type="submit" disabled={pending || unavailable}>Submit application</Button>
+        <Button type="submit" disabled={pending}>Submit application</Button>
       </div>
     </form>
   </FacultyProposalDialog>;
@@ -84,7 +81,7 @@ function TaxonomyProposals({ mode }: { mode: Mode }) {
   return <AppShell role="faculty" activeNavKey={mode} breadcrumb={`Faculty Portal / ${title}`}>
     <div className="faculty-taxonomy">
       <div className="header">
-        <div><h1>{title}</h1><p>Browse approved {mode} or apply to {mode === 'departments' ? 'add one.' : 'add or edit a name.'}</p></div>
+        <div><h1>{title}</h1><p>Browse approved {mode} or apply to add or edit a name.</p></div>
         <Button variant="add" onClick={event => open(event.currentTarget)}>Propose {label}</Button>
       </div>
       <div className="controls-container"><div className="search-wrapper">
