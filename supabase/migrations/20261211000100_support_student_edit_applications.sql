@@ -29,7 +29,7 @@ begin
           and payload->>'last_name' ~ '[^[:space:]]'
           and (not (payload ? 'middle_name') or jsonb_typeof(payload->'middle_name') in ('string', 'null'))
           and (not (payload ? 'student_id') or (jsonb_typeof(payload->'student_id') = 'string' and payload->>'student_id' ~* uuid_pattern))
-          and and jsonb_typeof(payload->'program_id') = 'string'
+          and jsonb_typeof(payload->'program_id') = 'string'
           and payload->>'program_id' ~* uuid_pattern;
       when 'program_proposal', 'department_proposal' then
         id_key := case new.type when 'program_proposal' then 'program_id' else 'department_id' end;

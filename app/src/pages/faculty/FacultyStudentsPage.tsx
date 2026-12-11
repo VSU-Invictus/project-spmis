@@ -423,8 +423,8 @@ export function FacultyStudentsPage() {
                               )}
                             </TableCell>
                             <TableCell>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                              <Button variant="outline" onClick={() => setEditingStudent(student)}>Apply to edit</Button>
+                              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                              <Button className="faculty-student-edit-button" variant="outline" onClick={() => setEditingStudent(student)}>Apply to edit</Button>
                               <Link
                                 to={`/faculty/students/${student.id}/new-review`}
                                 className="ui-link-neutral"
