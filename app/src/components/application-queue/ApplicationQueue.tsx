@@ -142,7 +142,13 @@ function QueueBrowse({ type, isModal = false, profileId }: ApplicationQueueProps
     item.type === 'student_registration' && item.payload.student_id ? [item.payload.student_id] : []))];
   const studentEditQueries = useStudentsByIds(studentEditIds, type === 'student');
   const hasPendingApplications = (applications.data?.length ?? 0) > 0;
-  const references = type === 'student' ? [programs, ...studentEditQueries] : type === 'faculty' ? [departments, faculty] : [faculty];
+  const references = type === 'student'
+    ? [programs, ...studentEditQueries]
+    : type === 'faculty'
+      ? [departments, faculty]
+      : type === 'department'
+        ? [departments, faculty]
+        : [programs, faculty];
   const isReferenceLoading = hasPendingApplications &&
     references.some(query => query.isPending && query.data === undefined);
   const isRefreshing = applications.isFetching ||
