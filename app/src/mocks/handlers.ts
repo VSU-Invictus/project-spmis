@@ -67,6 +67,7 @@ type ApprovalItemType =
   | 'department_proposal';
 
 type ApprovalPayload = {
+  student_id?: string;
   full_name?: string;
   email?: string;
   student_id_number?: string;
@@ -1246,6 +1247,35 @@ export const handlers = [
     }
     const timestamp = new Date().toISOString();
     const decided = selected.map((item) => {
+      if (body.decision === 'approve') {
+        if (item.type === 'student_registration') {
+          const existing = item.payload.student_id ? students.find(student => student.id === item.payload.student_id) : undefined;
+          if (existing) {
+            existing.student_id_number = item.payload.student_id_number ?? existing.student_id_number;
+            existing.first_name = item.payload.first_name ?? existing.first_name;
+            existing.middle_name = item.payload.middle_name ?? existing.middle_name;
+            existing.last_name = item.payload.last_name ?? existing.last_name;
+            existing.program_id = item.payload.program_id ?? existing.program_id;
+            existing.program_name = programs.find(program => program.id === existing.program_id)?.name ?? existing.program_name;
+          } else if (item.payload.student_id_number && item.payload.first_name && item.payload.last_name && item.payload.program_id) {
+            students.push({
+              id: crypto.randomUUID(), student_id_number: item.payload.student_id_number,
+              first_name: item.payload.first_name, middle_name: item.payload.middle_name ?? null,
+              last_name: item.payload.last_name, program_id: item.payload.program_id,
+              program_name: programs.find(program => program.id === item.payload.program_id)?.name ?? '',
+              registration_source: 'faculty_applied', visible_review_tags: [], created_at: timestamp, updated_at: timestamp,
+            });
+          }
+        } else if (item.type === 'department_proposal' && item.payload.name) {
+          const existing = item.payload.department_id ? departments.find(department => department.id === item.payload.department_id) : undefined;
+          if (existing) existing.name = item.payload.name;
+          else departments.push({ id: crypto.randomUUID(), name: item.payload.name, status: 'approved', proposed_by: null, created_at: timestamp, updated_at: timestamp });
+        } else if (item.type === 'program_proposal' && item.payload.name) {
+          const existing = item.payload.program_id ? programs.find(program => program.id === item.payload.program_id) : undefined;
+          if (existing) existing.name = item.payload.name;
+          else programs.push({ id: crypto.randomUUID(), name: item.payload.name, status: 'approved', proposed_by: null, created_at: timestamp, updated_at: timestamp });
+        }
+      }
       item.status = body.decision === 'approve' ? 'approved' : 'rejected';
       item.decided_by = ownerId;
       item.decision_reason = body.decision === 'reject' && typeof body.reason === 'string' ? body.reason : null;

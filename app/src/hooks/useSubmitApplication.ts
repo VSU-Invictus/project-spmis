@@ -12,6 +12,7 @@ function submissionBody(input: SubmitApplicationInput): SubmitApplicationInput {
       return {
         type: input.type,
         payload: {
+          student_id: input.payload.student_id,
           student_id_number: input.payload.student_id_number,
           first_name: input.payload.first_name,
           last_name: input.payload.last_name,

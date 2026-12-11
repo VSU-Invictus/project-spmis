@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 <!-- Active development updates -->
 
 ### Added 
+- **Faculty student and department edit proposals (#353, OpenAPI `v2.2.0`):** Added student profile edit applications and finalized department edit proposals using `department_id`, with admin approval handling.
 - **OpenAPI contract `v2.1.0` (`contract/openapi.yaml`, `app/server/redoc-spec.html`):** Bumped `info.version` from `2.0.0` to `2.1.0` and rebuilt the Redoc bundle to reflect the additive M5 contract updates (`has_active_reviews` on `StudentSearchResult`, multi-word comma-separated `NormalizedTag` values from `#320`, `status=neq.pending` on `listFaculty` from `#316`, and `id=in.(...)` batching on `listFaculty` from `#333`).
 - **Vercel deployment configuration (#226):** Added SPA rewrites and security headers, including CSP for the hosted Supabase project, Google Fonts and embedded Redoc. Live routing and CSP verification remain pending deployment.
 - **M4 PR #243 review fixes & hardening (#246–#274):**

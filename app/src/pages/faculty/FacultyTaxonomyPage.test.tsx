@@ -2,7 +2,7 @@
 import '@testing-library/jest-dom/vitest';
 import { useEffect, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
@@ -70,6 +70,27 @@ function renderTaxonomyPage(mode: 'departments' | 'programs') {
 }
 
 describe('FacultyTaxonomyPage (#190)', () => {
+  it('submits department edit proposals with the target department ID', async () => {
+    const user = userEvent.setup();
+    let submitted: unknown;
+    server.use(http.post('*/rest/v1/approval_queue_items', async ({ request }) => {
+      submitted = await request.json();
+      return HttpResponse.json([{ type: 'department_proposal', status: 'pending' }], { status: 201 });
+    }));
+    renderTaxonomyPage('departments');
+
+    await user.click(await screen.findAllByRole('button', { name: /Apply to edit/i }).then(buttons => buttons[0]));
+    const name = screen.getByLabelText(/Proposed name/i);
+    await user.clear(name);
+    await user.type(name, 'Computer Science and Data Science');
+    await user.click(await screen.findByText('Submit application'));
+
+    await waitFor(() => expect(submitted).toMatchObject({
+      type: 'department_proposal',
+      payload: { department_id: '5c52a935-befa-4e5f-8bc9-ef4ea9bf5ccb', name: 'Computer Science and Data Science' },
+    }));
+  });
+
   it('renders Approved badges with check icons, pagination count, and version footer on Departments', async () => {
     const { container } = renderTaxonomyPage('departments');
 

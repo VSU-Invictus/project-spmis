@@ -119,6 +119,36 @@ describe('FacultyStudentsPage (#156 & #188)', () => {
     expect(screen.getByText(/System Version 0\.1\.0/i)).toBeInTheDocument();
   });
 
+  it('pre-fills student edit proposals, blocks unchanged values, and submits the target student ID', async () => {
+    const user = userEvent.setup();
+    let submitted: unknown;
+    server.use(http.post('*/rest/v1/approval_queue_items', async ({ request }) => {
+      submitted = await request.json();
+      return HttpResponse.json([{ type: 'student_registration', status: 'pending' }], { status: 201 });
+    }));
+    renderStudentsPage('faculty', 'active');
+
+    const mariaRow = (await screen.findByText('Maria Santos')).closest('tr');
+    expect(mariaRow).not.toBeNull();
+    await user.click(within(mariaRow!).getByRole('button', { name: /Apply to edit/i }));
+    const studentIdField = screen.getByLabelText(/Student ID number/i);
+    const firstNameField = screen.getByLabelText(/First name/i);
+    expect(studentIdField).toHaveValue('27-1-12345');
+    expect(firstNameField).toHaveValue('Maria');
+
+    await user.click(await screen.findByText('Submit application'));
+    expect(await screen.findByText(/Change at least one field/i)).toBeInTheDocument();
+    expect(submitted).toBeUndefined();
+
+    await user.clear(firstNameField);
+    await user.type(firstNameField, 'Maria Elena');
+    await user.click(await screen.findByText('Submit application'));
+    await waitFor(() => expect(submitted).toMatchObject({
+      type: 'student_registration',
+      payload: { student_id: '45b54332-e470-4c21-a839-7428c4f6bf42', student_id_number: '27-1-12345', first_name: 'Maria Elena' },
+    }));
+  });
+
   it('blocks pending faculty from review mining tools with access alert', async () => {
     renderStudentsPage('faculty', 'pending');
 

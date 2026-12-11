@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: SPMIS API
-  version: 2.1.0
+  version: 2.2.0
   description: >-
     Contract-first API for the Student Profiling Management Information System. This curated
     contract documents only the operations available to the frontend. Originally frozen at v1.0.0
@@ -13,6 +13,7 @@ info:
     Version 2.1.0 additively extends `searchStudents` (`has_active_reviews`), multi-word
     comma-separated `NormalizedTag` values, and `listFaculty` query filters (`status=neq.pending`
     and `id=in.(...)`).
+    Version 2.2.0 adds faculty student profile edit applications and department edit proposals.
     Proposed backend views and functions are described before implementation; scope decisions are
     recorded in docs/contract-decisions.md. Data API calls require a public project apikey and the
     caller JWT. OAuth and refresh use Supabase Auth through its SDK. An RLS-filtered read or update
@@ -2542,7 +2543,38 @@ components:
           middle_name: null
           program_id: 8ef76d5f-e6b2-49aa-a627-171dee1b8b65
     StudentRegistrationPayload:
-      $ref: '#/components/schemas/StudentInput'
+      type: object
+      required:
+        - student_id_number
+        - last_name
+        - first_name
+        - program_id
+      additionalProperties: false
+      properties:
+        student_id:
+          type: string
+          format: uuid
+          description: Omit to register a new student; include a UUID to propose edits to that student.
+        student_id_number:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: '\S'
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          pattern: '\S'
+        middle_name:
+          type: [string, 'null']
+        program_id:
+          type: string
+          format: uuid
     ProgramProposalSubmission:
       type: object
       required:
@@ -2599,8 +2631,7 @@ components:
           type: string
           format: uuid
           description: >-
-            Proposed support for department edit requests in README section 6. Omit for a new
-            department; exact edit scope needs team review.
+            Omit for a new department; include an approved department UUID to propose a name edit.
     ApprovalQueueItem:
       oneOf:
         - $ref: '#/components/schemas/FacultyAccountItem'
